@@ -400,6 +400,8 @@ pub struct LegacyHorizon {
     crafting_status: AtomicUsize,
     crafting_category: AtomicUsize,
     play_tab: AtomicUsize,
+    #[cfg(feature = "fork-title-api")]
+    play_request: AtomicUsize,
     credits_started: AtomicUsize,
     credits_clock: std::sync::Mutex<credits::RollClock>,
     audio: audio::Options,
@@ -559,6 +561,22 @@ fn draw_dimension_loading(
     host: &dyn ClientHost,
     event: &mut DimensionTransitionScreenDrawEvent<'_>,
 ) {
+    #[cfg(feature = "fork-title-api")]
+    let cause = event.cause(host);
+    #[cfg(feature = "fork-title-api")]
+    let header = match cause {
+        Some(mod_api::DimensionTransitionCause::DeathRespawn) => {
+            translated_label(host, "legacy.menu.respawning", "Respawning")
+        }
+        Some(mod_api::DimensionTransitionCause::Login) => {
+            translated_label(host, "menu.loadingLevel", "Loading world")
+        }
+        Some(mod_api::DimensionTransitionCause::Travel) if event.screen == LOADING_RESPAWN => {
+            translated_label(host, "menu.loadingLevel", "Loading world")
+        }
+        _ => transition_header(host, event.screen, event.reason),
+    };
+    #[cfg(not(feature = "fork-title-api"))]
     let header = transition_header(host, event.screen, event.reason);
     if header.is_empty() {
         return;
@@ -1741,6 +1759,18 @@ impl Hooks for LegacyHorizon {
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
         self.pause.tick(host);
+        #[cfg(feature = "fork-title-api")]
+        {
+            let request = self.play_request.swap(0, Ordering::Relaxed);
+            if request != 0
+                && self.page.load(Ordering::Relaxed) == PAGE_PLAY_GAME
+                && host
+                    .observed_screen_id()
+                    .is_some_and(|screen| screen.id == TITLE_SCREEN)
+            {
+                let _ = host.request_title(play_menu::destination(request - 1));
+            }
+        }
         match host.observed_screen_id() {
             None => {
                 self.pause.reset();
@@ -2009,6 +2039,13 @@ impl Hooks for LegacyHorizon {
                 play_button_sound(host);
                 return Flow::Cancel;
             }
+            #[cfg(feature = "fork-title-api")]
+            if contains(play_menu::destination_rect(size), event.screen.mouse) {
+                self.play_request
+                    .store(self.play_tab.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+                play_button_sound(host);
+                return Flow::Cancel;
+            }
             for tab in 0..3 {
                 if contains(play_menu::tab_rect(size, tab), event.screen.mouse) {
                     self.play_tab.store(tab, Ordering::Relaxed);
@@ -2217,6 +2254,10 @@ impl Hooks for LegacyHorizon {
                 }
                 "key.keyboard.right" | "key.keyboard.right.bracket" | "key.keyboard.tab" => {
                     self.play_tab.store((tab + 1) % 3, Ordering::Relaxed);
+                }
+                #[cfg(feature = "fork-title-api")]
+                "key.keyboard.enter" | "key.keyboard.keypad.enter" => {
+                    self.play_request.store(tab + 1, Ordering::Relaxed);
                 }
                 "key.keyboard.escape" => {
                     self.page.store(PAGE_TITLE, Ordering::Relaxed);

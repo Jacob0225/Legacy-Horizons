@@ -12,6 +12,7 @@ path = "src/lib.rs"
 [features]
 # Opt in only when building with the matching Horizon fork SDK.
 fork-pause-options = []
+fork-title-api = []
 
 [dependencies]
 # `cargo horizon-mod` fetches the SDK selected by horizon-mod.toml here. The
