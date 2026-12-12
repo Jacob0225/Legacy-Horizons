@@ -9,6 +9,10 @@ description = "Legacy4J's Legacy Console Edition interface, ported to Horizon."
 name = "legacy_horizon"
 path = "src/lib.rs"
 
+[features]
+# Opt in only when building with the matching Horizon fork SDK.
+fork-pause-options = []
+
 [dependencies]
 # `cargo horizon-mod` fetches the SDK selected by horizon-mod.toml here. The
 # launcher recognizes only this pinned SDK path for a distributable native mod.

@@ -10,10 +10,9 @@ profile_dir=$(cd "$(dirname "$0")" && pwd)
 checkout=$(realpath "$1")
 mixins=$(realpath "$2")
 resources=$(realpath "$3")
-revision=$(git -C "$checkout" rev-parse HEAD)
-expected=$(sed -n 's/^horizon_revision = "\(.*\)"$/\1/p' "$profile_dir/legacy-flight/horizon-mixin.toml")
-if [[ "$revision" != "$expected" ]]; then
-    printf 'Profile requires Horizon %s, checkout has %s\n' "$expected" "$revision" >&2
+revision=$(sed -n 's/^horizon_revision = "\(.*\)"$/\1/p' "$profile_dir/legacy-flight/horizon-mixin.toml")
+if [[ -z "$revision" ]] || ! git -C "$checkout" cat-file -e "${revision}^{commit}"; then
+    printf 'The Horizon checkout needs the profile revision %s\n' "$revision" >&2
     exit 2
 fi
 

@@ -5,8 +5,8 @@
 //! Resume Game closes the screen as Escape does. Exit Game asks first, as
 //! Legacy4J's `ExitConfirmationScreen` does without its save system, then
 //! leaves as the stock Disconnect does (a single-player world is saved).
-//! Help & Options, Leaderboards, Advancements and Save Game are shown
-//! disabled: the pinned mod API can't open those screens from here.
+//! The fork SDK can open Horizon's settings from Help & Options. The stock
+//! SDK build leaves that button disabled, along with the unfinished destinations.
 
 use super::{
     BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, contains, play_button_sound, play_menu,
@@ -38,7 +38,7 @@ const BUTTONS: [Button; 6] = [
     Button {
         label: "Help & Options",
         key: "",
-        active: false,
+        active: cfg!(feature = "fork-pause-options"),
     },
     Button {
         label: "Leaderboards",
@@ -63,11 +63,15 @@ const BUTTONS: [Button; 6] = [
 ];
 const RESUME: usize = 0;
 const EXIT: usize = 5;
+#[cfg(feature = "fork-pause-options")]
+const HELP_OPTIONS: usize = 1;
 
 /// What the next client tick does; screen hooks can't close screens.
 const NO_REQUEST: usize = 0;
 const REQUEST_RESUME: usize = 1;
 const REQUEST_EXIT: usize = 2;
+#[cfg(feature = "fork-pause-options")]
+const REQUEST_OPTIONS: usize = 3;
 
 const PANEL: [f32; 2] = [230.0, 145.0];
 
@@ -147,6 +151,10 @@ impl PauseMenu {
                 self.reset();
                 host.close_screen();
             }
+            #[cfg(feature = "fork-pause-options")]
+            REQUEST_OPTIONS => {
+                host.request_pause_options_page("main".into());
+            }
             REQUEST_EXIT => {
                 self.reset();
                 if let Err(error) = host.disconnect(None) {
@@ -159,6 +167,11 @@ impl PauseMenu {
 
     fn press(&self, host: &dyn ClientHost, index: usize) {
         play_button_sound(host);
+        #[cfg(feature = "fork-pause-options")]
+        if index == HELP_OPTIONS && !self.confirming.load(Ordering::Relaxed) {
+            self.request.store(REQUEST_OPTIONS, Ordering::Relaxed);
+            return;
+        }
         if self.confirming.load(Ordering::Relaxed) {
             if index == 0 {
                 self.confirming.store(false, Ordering::Relaxed);
@@ -309,19 +322,39 @@ mod tests {
     }
 
     #[test]
-    fn only_resume_and_exit_work() {
+    fn only_supported_destinations_are_active() {
         let active: Vec<_> = BUTTONS.iter().map(|b| b.active).collect();
-        assert_eq!(active, [true, false, false, false, false, true]);
+        assert_eq!(
+            active,
+            [
+                true,
+                cfg!(feature = "fork-pause-options"),
+                false,
+                false,
+                false,
+                true
+            ]
+        );
         assert_eq!(BUTTONS[RESUME].label, "Resume Game");
         assert_eq!(BUTTONS[EXIT].label, "Exit Game");
     }
 
     #[test]
     fn focus_skips_disabled_buttons_and_wraps() {
-        assert_eq!(step_focus(RESUME, true), EXIT);
+        let next = if cfg!(feature = "fork-pause-options") {
+            1
+        } else {
+            EXIT
+        };
+        assert_eq!(step_focus(RESUME, true), next);
         assert_eq!(step_focus(EXIT, true), RESUME);
         assert_eq!(step_focus(RESUME, false), EXIT);
-        assert_eq!(step_focus(EXIT, false), RESUME);
+        let previous = if cfg!(feature = "fork-pause-options") {
+            1
+        } else {
+            RESUME
+        };
+        assert_eq!(step_focus(EXIT, false), previous);
     }
 
     #[test]
