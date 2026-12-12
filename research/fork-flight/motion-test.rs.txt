@@ -1,0 +1,67 @@
+#[test]
+fn legacy_profile_respects_collision_and_local_flight_permissions() {
+    use horizon_world::native_load_context::LoopSide;
+    let v = crate::test_fixtures::vanilla().expect("prepared Horizon test resources");
+    let context = crate::test_resources::loop_context(LoopSide::Client);
+    let run = |jumping: bool, remote: bool, ground: bool| {
+        let mut scene = World::test_scene(&v.assets, &v.render, 2).unwrap();
+        if ground {
+            let stone = v.assets.registry.default_state("minecraft:stone").unwrap();
+            scene.set(20, 10, 20, stone).unwrap();
+        }
+        let mut player = PlayerMotion::new(&v.motion, Vec3::new(20.5, 11.1, 20.5)).unwrap();
+        player.may_fly = true;
+        player.flying = true;
+        player.server_owns_glide = remote;
+        player.client_side = true;
+        let mut motion = MotionWorld {
+            tag_items: None,
+            block_registries: None,
+            loop_context: &context,
+            damage_hooks: &crate::health::DamageHooks::NONE,
+            entities: &[],
+            player: &mut player,
+            scene: &mut scene,
+            assets: &v.assets,
+            collision_binding: &v.collision,
+            resources: &v.motion,
+            health: &v.motion.health,
+        };
+        motion
+            .controlled_simulation_tick(crate::sprint::Keys {
+                jump: jumping,
+                shift: !jumping,
+                ..Default::default()
+            })
+            .unwrap();
+        (player.position.y - 11.1, player.flying)
+    };
+    let enabled =
+        std::env::var_os("LEGACY_HORIZONS_FLIGHT").as_deref() == Some(std::ffi::OsStr::new("1"));
+    let (rise, _) = run(true, false, false);
+    let (descent, _) = run(false, false, false);
+    let (remote_rise, _) = run(true, true, false);
+    let (floor_descent, still_flying) = run(false, false, true);
+    let expected = if enabled {
+        (0.42, -0.57)
+    } else {
+        (0.15, -0.15)
+    };
+    assert!((rise - expected.0).abs() < 1e-6, "{rise}");
+    assert!((descent - expected.1).abs() < 1e-6, "{descent}");
+    assert!((remote_rise - 0.15).abs() < 1e-6, "{remote_rise}");
+    assert!((floor_descent + 0.1).abs() < 1e-6, "{floor_descent}");
+    assert_eq!(still_flying, enabled);
+
+    let mut player = PlayerMotion::new(&v.motion, Vec3::ZERO).unwrap();
+    player.sprinting = true;
+    player.was_jumping = true;
+    player.move_vector = [0.0, 1.0];
+    let step_height = local_flight_step_height(&player, 0.6);
+    assert!((step_height - if enabled { 1.1 } else { 0.6 }).abs() < 1e-6);
+    for (ticks, expected) in [(1, 0.01), (5, 0.25), (10, 1.0)] {
+        player.flight_sprint_ticks = ticks;
+        let delta = local_flight_displacement(&player, Vec3::ZERO);
+        assert!((delta.z - if enabled { expected } else { 0.0 }).abs() < 1e-6);
+    }
+}

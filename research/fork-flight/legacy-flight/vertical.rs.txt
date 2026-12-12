@@ -1,0 +1,22 @@
+fn console_flight_vertical(player: &PlayerMotion, jumping: bool, vanilla: f64) -> f64 {
+    if !(!player.server_owns_glide
+        && std::env::var_os("LEGACY_HORIZONS_FLIGHT").as_deref() == Some(std::ffi::OsStr::new("1")))
+    {
+        return vanilla;
+    }
+    let speed = f64::from(player.flying_speed / 0.05);
+    match (jumping, player.shift_key_down) {
+        (true, false) => {
+            let Some(strength) = player.attribute_value("minecraft:jump_strength") else {
+                return vanilla;
+            };
+            let boost = player
+                .status
+                .jump_boost
+                .map_or(0.0, |level| 0.1 * f64::from(level + 1));
+            speed * (strength + boost)
+        }
+        (false, true) => -0.57 * speed,
+        _ => 0.0,
+    }
+}

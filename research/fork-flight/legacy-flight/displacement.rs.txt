@@ -1,0 +1,12 @@
+fn console_flight_move(player: &PlayerMotion, vanilla: Vec3) -> Vec3 {
+    if !(!player.server_owns_glide
+        && std::env::var_os("LEGACY_HORIZONS_FLIGHT").as_deref() == Some(std::ffi::OsStr::new("1")))
+        || !player.sprinting
+    {
+        return vanilla;
+    }
+    let ramp = f64::from(player.flight_sprint_ticks) / 10.0;
+    let scale = f64::from(player.move_vector[1] * player.flying_speed / 0.05);
+    let look = horizon_world::view_direction::view_vector(player.pitch, player.yaw);
+    vanilla.add_vector(look.scale(scale * ramp * ramp))
+}

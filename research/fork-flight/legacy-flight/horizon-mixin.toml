@@ -1,0 +1,70 @@
+[compatibility]
+horizon_revision = "620ae7bc264e23eef1337f38c0ad56b7d6f9d345"
+
+[[injection]]
+id = "legacy_flight_vertical"
+kind = "OVERWRITE"
+target = "horizon_client_lib::motion::local_flight_vertical_velocity"
+helper = "vertical.rs"
+
+[[injection.bindings]]
+name = "player"
+ty = "&PlayerMotion"
+value = "player"
+
+[[injection.bindings]]
+name = "jumping"
+ty = "bool"
+value = "jumping"
+
+[[injection.bindings]]
+name = "vanilla"
+ty = "f64"
+value = "vanilla"
+
+[[injection]]
+id = "legacy_flight_land"
+kind = "OVERWRITE"
+target = "horizon_client_lib::motion::local_flight_keep_on_ground"
+helper = "land.rs"
+
+[[injection.bindings]]
+name = "player"
+ty = "&PlayerMotion"
+value = "player"
+
+[[injection]]
+id = "legacy_flight_step"
+kind = "OVERWRITE"
+target = "horizon_client_lib::motion::local_flight_step_height"
+helper = "step.rs"
+
+[[injection.bindings]]
+name = "player"
+ty = "&PlayerMotion"
+value = "player"
+
+[[injection.bindings]]
+name = "vanilla"
+ty = "f32"
+value = "vanilla"
+
+[[injection]]
+id = "legacy_flight_displacement"
+kind = "OVERWRITE"
+target = "horizon_client_lib::motion::local_flight_displacement"
+helper = "displacement.rs"
+
+[[injection.bindings]]
+name = "player"
+ty = "&PlayerMotion"
+value = "player"
+
+[[injection.bindings]]
+name = "vanilla"
+ty = "Vec3"
+value = "vanilla"
+
+[mod]
+id = "legacy-flight"
+version = "0.1.0"
