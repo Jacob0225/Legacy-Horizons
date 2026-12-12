@@ -55,3 +55,11 @@ The separate slot-layout request #18397 affects exact LegacyCraftingScreen geome
 - Personal inventory, table and custom crafting menus retain their intended checks.
 - Missing ingredients and stale/unknown recipe ids retain correct behavior.
 
+## Upstream resolution (2026-12-12)
+
+GitHub closed [#18799](https://github.com/horizon-rust/horizon/issues/18799)
+as completed. The closing comment identifies [PR #18174](https://github.com/horizon-rust/horizon/pull/18174),
+which merged as `1283159e37e606a8d3b180ef7110a2f2e1c00024`. The pinned
+f037744 SDK still uses the earlier active-book check in
+`mod_recipe_screen`. Placement needs a live test on a build containing
+the fix. The separate slot-layout report remains open.

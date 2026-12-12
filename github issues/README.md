@@ -99,6 +99,25 @@ Update the port's status docs too. A workaround for part of a report does not
 mean the full port or ordinary API is complete. Do not close someone else's
 report merely because a native workaround was found.
 
+## Live status check (2026-12-12)
+
+GitHub marks 14 of 19 reports closed with reason **completed**. The
+[upstream API tracker](https://github.com/horizon-rust/horizon/issues/21441)
+is still open. Closure alone does not establish which build ships a fix
+or whether Legacy Horizons has adopted and tested it.
+
+| State | Local report numbers |
+|---|---|
+| Open | 02, 07, 08, 09, 15 |
+| Closed as completed | 01, 03, 04, 05, 06, 10, 11, 12, 13, 14, 16, 17, 18, 19 |
+
+For report 14, upstream explicitly confirmed
+[merged PR #18174](https://github.com/horizon-rust/horizon/pull/18174).
+The current port pin predates the fix. Report 04 already has a verified
+native route in the port, and report 03 has a verified native route for
+Languages and Mods. Other closures still need SDK and runtime checks before
+their port checklist status can change.
+
 ## Existing report ledger
 
 Starting pointers from the port's November 20 work; recheck live state/comments

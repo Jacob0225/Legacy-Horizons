@@ -1741,7 +1741,11 @@ impl Hooks for LegacyHorizon {
         self.interface.sync(host);
         hud::sync(host);
         let request = self.crafting_request.swap(0, Ordering::Relaxed);
-        if request == 0 {
+        if request == 0
+            || !host
+                .observed_screen_id()
+                .is_some_and(|screen| screen.id == "inventory")
+        {
             return;
         }
         let index = request - 1;
@@ -1951,6 +1955,8 @@ impl Hooks for LegacyHorizon {
             let visible_count = (count - start).min(10);
             for category in 0..4 {
                 if contains(crafting_tab_rect(panel, category), event.screen.mouse) {
+                    // A queued row index belongs to the previous category.
+                    self.crafting_request.store(0, Ordering::Relaxed);
                     self.crafting_category.store(category, Ordering::Relaxed);
                     self.crafting_focus.store(0, Ordering::Relaxed);
                     self.crafting_scroll.store(0, Ordering::Relaxed);
