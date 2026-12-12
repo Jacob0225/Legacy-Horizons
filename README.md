@@ -151,8 +151,8 @@ The exact public-API boundaries are documented as ready-to-post reports in
     [#18799](https://github.com/horizon-rust/horizon/issues/18799).
 15. collision-aware local creative-flight movement and takeoff/landing rules:
     [#18811](https://github.com/horizon-rust/horizon/issues/18811).
-16. elytra camera banking requires camera-pose roll, already requested in
-    [#18694](https://github.com/horizon-rust/horizon/issues/18694); no duplicate filed.
+16. elytra camera banking uses the public roll hook on the pinned SDK.
+    [#18694](https://github.com/horizon-rust/horizon/issues/18694) is closed.
 17. saved/synced potion state on vanilla cauldrons:
     [#19095](https://github.com/horizon-rust/horizon/issues/19095).
 18. cancellable animal love-mode entry for breeding quotas:
@@ -404,7 +404,8 @@ the owner's table-only crafting scope while working through this list.
 ### 12. Gameplay Mechanics
 
 - [!] Legacy creative flight behavior — Inner travel/speed/collision targets unavailable on the pinned build: API 15.
-- [!] Legacy elytra momentum — Inner movement integration is unavailable; API 15, with camera roll separately API 16.
+- [!] Legacy elytra momentum — Inner movement integration is unavailable; API 15.
+- [~] Elytra camera banking — Public roll hook and saved toggle implemented. Legacy interpolation and secondary yaw are pending.
 - [~] Legacy mob-cap behavior — Opt-in natural quotas only; breeding/manual/despawn/scheduling remain.
 - [!] Legacy potion-related tweaks — Vanilla-cauldron saved block-entity ownership rejected: API 17; experiment disabled.
 - [~] Legacy controller movement behavior — Source curves are partial; full gameplay mappings/interactions remain.

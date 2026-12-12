@@ -6,11 +6,12 @@
 
 use mod_api::client::hud_layout::PoseOp;
 use mod_api::{
-    ClientHost, ClientTickPreEvent, DimensionTransition, DimensionTransitionReason,
-    DimensionTransitionScreen, DimensionTransitionScreenDrawEvent, DrawContext, Flow, GuiDraw,
-    Hooks, Identifier, PackType, RegisterDimensionTransitionScreenEvent, RegistrationContext,
-    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseScrolledPreEvent,
-    ScreenRenderPostEvent, ScreenRenderPreEvent, SoundPlay, Text,
+    CameraRollEvent, ClientHost, ClientTickPreEvent, DimensionTransition,
+    DimensionTransitionReason, DimensionTransitionScreen, DimensionTransitionScreenDrawEvent,
+    DrawContext, Flow, GuiDraw, Hooks, Identifier, PackType,
+    RegisterDimensionTransitionScreenEvent, RegistrationContext, ScreenKeyPressedPreEvent,
+    ScreenMouseButtonPressedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent,
+    ScreenRenderPreEvent, SoundPlay, Text,
 };
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -20,6 +21,7 @@ mod audio;
 mod client_options;
 mod controller;
 mod credits;
+mod flight_camera;
 #[cfg(test)]
 mod flight_math;
 mod hud;
@@ -813,6 +815,7 @@ fn interface_setting(page: usize, index: usize) -> Option<interface::Setting> {
         (PAGE_GAME_OPTIONS, 4) => Some(DeathMessages),
         (PAGE_GAME_OPTIONS, 9) => Some(AdvancementMessages),
         (PAGE_CONTROLLER, 8) => Some(SmoothControllerMovement),
+        (PAGE_GAME_OPTIONS, 2) => Some(FlyingViewRolling),
         _ => None,
     }
 }
@@ -1725,6 +1728,15 @@ impl Hooks for LegacyHorizon {
     }
     fn play_sound(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::PlaySoundEvent<'_>) {
         self.audio.filter(event.sound);
+    }
+
+    fn camera_roll(&self, host: &dyn ClientHost, event: &mut CameraRollEvent) {
+        if self
+            .interface
+            .enabled(interface::Setting::FlyingViewRolling)
+        {
+            event.roll += flight_camera::bank(host);
+        }
     }
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {

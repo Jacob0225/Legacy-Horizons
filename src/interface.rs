@@ -17,9 +17,11 @@ pub enum Setting {
     DeathMessages,
     AdvancementMessages,
     SmoothControllerMovement,
+    FlyingViewRolling,
 }
 
-const SETTINGS: [(Setting, &str); 6] = [
+const SETTINGS: [(Setting, &str); 7] = [
+    (Setting::FlyingViewRolling, "flying_view_rolling"),
     (Setting::Hud, "display_hud"),
     (Setting::Hand, "display_hand"),
     (Setting::GameMessages, "display_game_messages"),
