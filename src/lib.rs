@@ -402,6 +402,7 @@ pub struct LegacyHorizon {
     crafting_panel: std::sync::Mutex<Option<CraftingPanel>>,
     crafting_status: AtomicUsize,
     crafting_category: AtomicUsize,
+    crafting_craftable_only: AtomicBool,
     play_tab: AtomicUsize,
     #[cfg(feature = "fork-title-api")]
     play_request: AtomicUsize,
@@ -973,6 +974,25 @@ fn crafting_category_matches(recipe: &mod_api::Recipe, category: usize) -> bool 
     category_name == ["building", "redstone", "equipment", "misc"][category.min(3)]
 }
 
+fn crafting_recipes<'a>(
+    host: &dyn ClientHost,
+    recipes: &'a [mod_api::Recipe],
+    category: usize,
+    craftable_only: bool,
+    materials: Option<&[recipe_preview::Material]>,
+) -> Vec<&'a mod_api::Recipe> {
+    recipes
+        .iter()
+        .filter(|recipe| crafting_category_matches(recipe, category))
+        .filter(|recipe| {
+            !craftable_only
+                || materials
+                    .and_then(|materials| recipe_preview::missing(host, recipe, materials))
+                    .is_some_and(|missing| !missing.into_iter().any(|cell| cell))
+        })
+        .collect()
+}
+
 const CRAFTING_PANEL_WIDTH: f32 = 154.0;
 const CRAFTING_PANEL_HEIGHT: f32 = 215.0;
 const CRAFTING_PANEL_GAP: f32 = 6.0;
@@ -1027,6 +1047,7 @@ fn draw_crafting_menu(
     scroll: usize,
     status: usize,
     category: usize,
+    craftable_only: bool,
     panel: Option<CraftingPanel>,
 ) {
     let Some(CraftingPanel { rect: panel, .. }) = panel else {
@@ -1040,10 +1061,14 @@ fn draw_crafting_menu(
         return;
     };
     let recipes = host.recipes_of_type("minecraft:crafting");
-    let visible: Vec<_> = recipes
-        .iter()
-        .filter(|recipe| crafting_category_matches(recipe, category))
-        .collect();
+    let materials = recipe_preview::materials(host);
+    let visible = crafting_recipes(
+        host,
+        &recipes,
+        category,
+        craftable_only,
+        materials.as_deref(),
+    );
     let _ = host.apply_screen_blur();
     play_menu::bevel(event.draw, panel, false);
     event
@@ -1087,9 +1112,24 @@ fn draw_crafting_menu(
         }
     }
 
+    let filter_hint = if craftable_only {
+        "O: Show all recipes"
+    } else {
+        "O: Show craftable recipes"
+    };
+    event.draw.text(
+        filter_hint,
+        [panel[0] + 8.0, panel[1] + 195.0],
+        0xFF48_4848,
+        false,
+    );
     if visible.is_empty() {
         event.draw.text(
-            "No recipes in this category",
+            if craftable_only {
+                "No craftable recipes"
+            } else {
+                "No recipes in this category"
+            },
             [panel[0] + 5.0, panel[1] + 50.0],
             0xFF48_4848,
             false,
@@ -1139,10 +1179,22 @@ fn draw_crafting_menu(
         0xFFB0_B0B0,
     );
     let cells = recipe_preview::cells(&recipe.json, recipe.ingredients.len());
+    let missing = materials
+        .as_deref()
+        .and_then(|materials| recipe_preview::missing(host, recipe, materials));
     for (index, ingredient_index) in cells.into_iter().enumerate() {
         let x = panel[0] + 17.0 + (index % 3) as f32 * 24.0;
         let y = panel[1] + 124.0 + (index / 3) as f32 * 24.0;
-        event.draw.fill([x, y, 20.0, 20.0], 0xFF45_4545);
+        let unavailable =
+            ingredient_index.is_some_and(|index| missing.is_some_and(|missing| missing[index]));
+        event.draw.fill(
+            [x, y, 20.0, 20.0],
+            if unavailable {
+                0xFF9D_4242
+            } else {
+                0xFF45_4545
+            },
+        );
         let Some(ingredient) = ingredient_index.and_then(|index| recipe.ingredients.get(index))
         else {
             continue;
@@ -1153,6 +1205,9 @@ fn draw_crafting_menu(
                     let _ = event.draw.item(item, [x + 2.0, y + 2.0], 16.0);
                 }
             }
+        }
+        if unavailable {
+            event.draw.text("!", [x + 14.0, y + 1.0], 0xFFFF_D46B, true);
         }
     }
     let footer = match status {
@@ -1167,6 +1222,26 @@ fn draw_crafting_menu(
         0xFF48_4848,
         false,
     );
+}
+
+fn crafting_input_recipes<'a>(
+    state: &LegacyHorizon,
+    host: &dyn ClientHost,
+    recipes: &'a [mod_api::Recipe],
+) -> Vec<&'a mod_api::Recipe> {
+    let craftable_only = state.crafting_craftable_only.load(Ordering::Relaxed);
+    let materials = if craftable_only {
+        recipe_preview::materials(host)
+    } else {
+        None
+    };
+    crafting_recipes(
+        host,
+        recipes,
+        state.crafting_category.load(Ordering::Relaxed),
+        craftable_only,
+        materials.as_deref(),
+    )
 }
 
 fn list_window(selected: usize, count: usize) -> (usize, usize) {
@@ -2077,6 +2152,7 @@ impl Hooks for LegacyHorizon {
             self.crafting_request.lock().unwrap().take();
             self.crafting_panel.lock().unwrap().take();
             self.crafting_status.store(0, Ordering::Relaxed);
+            self.crafting_craftable_only.store(false, Ordering::Relaxed);
         }
     }
 
@@ -2158,6 +2234,7 @@ impl Hooks for LegacyHorizon {
                 self.crafting_scroll.load(Ordering::Relaxed),
                 self.crafting_status.load(Ordering::Relaxed),
                 self.crafting_category.load(Ordering::Relaxed),
+                self.crafting_craftable_only.load(Ordering::Relaxed),
                 panel,
             );
         }
@@ -2179,11 +2256,7 @@ impl Hooks for LegacyHorizon {
                 return Flow::Continue;
             };
             let recipes = host.recipes_of_type("minecraft:crafting");
-            let category = self.crafting_category.load(Ordering::Relaxed);
-            let visible: Vec<_> = recipes
-                .iter()
-                .filter(|recipe| crafting_category_matches(recipe, category))
-                .collect();
+            let visible = crafting_input_recipes(self, host, &recipes);
             let count = visible.len();
             let start = self
                 .crafting_scroll
@@ -2336,16 +2409,8 @@ impl Hooks for LegacyHorizon {
             {
                 return Flow::Continue;
             }
-            let count = host
-                .recipes_of_type("minecraft:crafting")
-                .iter()
-                .filter(|recipe| {
-                    crafting_category_matches(
-                        recipe,
-                        self.crafting_category.load(Ordering::Relaxed),
-                    )
-                })
-                .count();
+            let recipes = host.recipes_of_type("minecraft:crafting");
+            let count = crafting_input_recipes(self, host, &recipes).len();
             if count <= 10 {
                 return Flow::Continue;
             }
@@ -2408,12 +2473,18 @@ impl Hooks for LegacyHorizon {
             if self.visible_crafting_panel(event.screen.rect).is_none() {
                 return Flow::Continue;
             }
+            if event.key == "key.keyboard.o" {
+                self.crafting_craftable_only
+                    .fetch_xor(true, Ordering::Relaxed);
+                self.crafting_request.lock().unwrap().take();
+                self.crafting_focus.store(0, Ordering::Relaxed);
+                self.crafting_scroll.store(0, Ordering::Relaxed);
+                self.crafting_status.store(0, Ordering::Relaxed);
+                play_button_sound(host);
+                return Flow::Cancel;
+            }
             let recipes = host.recipes_of_type("minecraft:crafting");
-            let category = self.crafting_category.load(Ordering::Relaxed);
-            let visible: Vec<_> = recipes
-                .iter()
-                .filter(|recipe| crafting_category_matches(recipe, category))
-                .collect();
+            let visible = crafting_input_recipes(self, host, &recipes);
             let count = visible.len();
             if count == 0 {
                 return Flow::Continue;

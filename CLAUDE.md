@@ -1,5 +1,7 @@
 # Continuing this port
 
+Start with [HANDOFF.md](HANDOFF.md) for the current branch, issue and test status.
+
 Read [AGENT-README.md](AGENT-README.md), [CONTRIBUTING.md](CONTRIBUTING.md),
 [GAMEPLAY-STATUS.md](GAMEPLAY-STATUS.md) and
 [github issues/README.md](github%20issues/README.md) before making changes.

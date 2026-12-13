@@ -99,7 +99,7 @@ Update the port's status docs too. A workaround for part of a report does not
 mean the full port or ordinary API is complete. Do not close someone else's
 report merely because a native workaround was found.
 
-## Live status check (2026-12-12)
+## Live status check (2026-12-13 UTC)
 
 GitHub marks 14 of 19 reports closed with reason **completed**. The
 [upstream API tracker](https://github.com/horizon-rust/horizon/issues/21441)
@@ -117,6 +117,12 @@ The current port pin predates the fix. Report 04 already has a verified
 native route in the port, and report 03 has a verified native route for
 Languages and Mods. Other closures still need SDK and runtime checks before
 their port checklist status can change.
+
+For report 07, upstream pointed to [open PR #19502](https://github.com/horizon-rust/horizon/pull/19502).
+It proposes `set_screen_slot` and `screen_slot` for moving or hiding
+vanilla container slots. The fork's table-only customization is already
+available for development. See the [handoff](../HANDOFF.md) for the tested
+behavior and the next checks.
 
 ## Existing report ledger
 

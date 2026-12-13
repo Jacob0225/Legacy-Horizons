@@ -281,8 +281,8 @@ the owner's table-only crafting scope while working through this list.
 - [~] Classic crafting menu — Stock grid plus side browser; no complete Legacy grid replacement.
 - [~] Recipe category tabs — Four tested live filters, not the complete source category/group system.
 - [x] Recipe selection — Pointer, wheel and keyboard selection tested in the current side browser.
-- [ ] Craftable recipe indicators
-- [ ] Uncraftable recipe indicators
+- [~] Craftable recipe indicators — O filters the crafting-table browser by available ingredients. SDK tests pass. Live verification is pending.
+- [~] Uncraftable recipe indicators — Missing ingredients are marked in the selected recipe preview. Live verification is pending.
 - [!] Automatic ingredient placement — place_recipe refused the open table: API 14.
 - [ ] Automatic crafting
 - [x] Recipe previews — Real result and ingredient previews observed in the side browser.

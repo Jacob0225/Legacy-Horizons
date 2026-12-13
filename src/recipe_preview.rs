@@ -1,5 +1,73 @@
 //! Map the engine's compact ingredient list onto the visible crafting grid.
-use mod_api::serde_json::Value;
+use mod_api::{ClientHost, ItemStack, Recipe, serde_json::Value};
+
+/// Snapshot the inventory and cursor once for the visible recipe browser.
+pub fn materials(host: &dyn ClientHost) -> Option<Vec<Material>> {
+    let player = host.local_player()?;
+    let mut stacks = player.inventory(host)?;
+    if let Some(stack) = player
+        .container_menu(host)
+        .and_then(|menu| menu.carried(host).flatten())
+    {
+        stacks.push(stack);
+    }
+    Some(
+        stacks
+            .into_iter()
+            .map(|mut stack| {
+                let count = stack.count();
+                stack.set_count(1).expect("one is a nonzero stack count");
+                Material { stack, count }
+            })
+            .collect(),
+    )
+}
+
+pub struct Material {
+    stack: ItemStack,
+    count: u32,
+}
+
+/// Match recipes with a fixed list of ingredients. Special recipes can depend
+/// on a combination of stacks that cannot be inferred from that list.
+pub fn missing(
+    host: &dyn ClientHost,
+    recipe: &Recipe,
+    materials: &[Material],
+) -> Option<[bool; 9]> {
+    let size = recipe.ingredients.len();
+    if size == 0 || size > 9 || recipe.rule.is_some() {
+        return None;
+    }
+    Some(missing_ingredients(
+        size,
+        |ingredient, material| {
+            recipe.ingredients[ingredient].test(host, &materials[material].stack)
+        },
+        materials.iter().map(|material| material.count),
+    ))
+}
+
+fn missing_ingredients(
+    size: usize,
+    accepts: impl Fn(usize, usize) -> bool,
+    counts: impl Iterator<Item = u32>,
+) -> [bool; 9] {
+    let mut counts: Vec<_> = counts.collect();
+    let mut missing = [false; 9];
+    for (ingredient, missing) in missing.iter_mut().take(size).enumerate() {
+        if let Some((_, count)) = counts
+            .iter_mut()
+            .enumerate()
+            .find(|(material, count)| **count > 0 && accepts(ingredient, *material))
+        {
+            *count -= 1;
+        } else {
+            *missing = true;
+        }
+    }
+    missing
+}
 
 pub fn cells(recipe: &Value, ingredients: usize) -> [Option<usize>; 9] {
     let compact = || std::array::from_fn(|index| (index < ingredients).then_some(index));
@@ -42,8 +110,21 @@ pub fn cells(recipe: &Value, ingredients: usize) -> [Option<usize>; 9] {
 
 #[cfg(test)]
 mod tests {
-    use super::cells;
+    use super::{cells, missing_ingredients};
     use mod_api::serde_json::json;
+
+    #[test]
+    fn a_stack_is_only_counted_once_per_required_item() {
+        let accepts = |ingredient, material| matches!((ingredient, material), (0 | 1, 0) | (2, 1));
+        assert_eq!(
+            missing_ingredients(3, accepts, [1, 1].into_iter()),
+            [false, true, false, false, false, false, false, false, false],
+        );
+        assert_eq!(
+            missing_ingredients(3, accepts, [2, 1].into_iter()),
+            [false; 9]
+        );
+    }
 
     #[test]
     fn furnace_preview_retains_the_empty_center() {
