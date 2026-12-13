@@ -1,5 +1,24 @@
 # Gameplay port status — 2026-11-20
 
+## Transition cause and breeding caps (Dec 2026)
+
+Two stock Dec 6 surfaces closed gaps that previously needed fork work or
+were missing. The dimension-transition header now reads
+`DimensionTransitionCause` directly on the stock SDK (the
+`fork-title-api` gate was dropped; DeathRespawn/Login/Travel-respawn
+select the respawning/loading headers, everything else falls back to the
+screen-keyed header). The mob-cap opt-in rule now also gates love-mode
+entry through the stock `entity_enter_love_mode_pre` hook: Legacy4J's
+`AnimalMixin.setInLove` cancel and `ConsoleMobCaps.breedingFailure`
+own-bucket limits (general 70, chickens/wolves 16, mooshrooms 12) are
+ported in `src/mobcaps.rs`, including the four `legacy.message.mobcap.max_*_bred`
+refusal messages to the feeder. The census is a live recount at feeding
+time, not Legacy4J's maintained tracker. Not ported: `sendFailure`'s
+inventory resync (no Horizon equivalent), manual-place/villager/summon/
+hatch cap branches, and despawn protection. Stock and fork-feature
+suites pass 60/60 (two new mobcaps tests). Live spawn-boundary and
+feeding checks pending (needs MCP host).
+
 ## How To Play input glyphs (Dec 2026)
 
 Help articles keep their ordered `controlIcon.*` arguments: each `%s`
@@ -238,7 +257,7 @@ scaffolding is not made functional by this paint change.
 |---|---|---|
 | Console creative flight | Not enabled | Published inner travel/speed/collision/replay extension points, then compile and live flight validation; #18811. |
 | Legacy elytra momentum | Not enabled | Inner movement integration and flight validation; roll is separately tracked by #18694. Existing Legacy elytra sound is independent of physics. |
-| Console mob caps | Natural-spawn subset, opt-in | Breeding/manual/placement caps, animal despawn/protection, category scheduling parity and broader live spawn-boundary tests. |
+| Console mob caps | Natural-spawn + breeding subsets, opt-in | Manual/placement caps, animal despawn/protection, category scheduling parity and broader live spawn-boundary tests. |
 | Potion gameplay | Preparation only | Vanilla-cauldron durable/synced state rejected at startup (#19095), plus rendering, weather/drip integration and end-to-end transactions. |
 | Controller | Movement/look curves and replacement title navigation | Source gameplay button preset, auto-aim, contextual inventory interactions, cursor behavior, gyro and configurable source controls. |
 

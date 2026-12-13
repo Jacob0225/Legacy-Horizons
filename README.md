@@ -52,7 +52,11 @@ Natural-spawn quotas are available separately through
 The switch applies source bucket/type limits to supported natural spawn
 checks and temporarily lifts the vanilla Overworld creature cap; turning it
 off restores the previous numeric cap. It does not remove existing mobs.
-Breeding, manual spawning, placed entities and animal despawn/protection are
+Breeding refusal is wired on the stock cancellable love-mode hook: with the
+rule on, feeding an animal whose own bucket (general/chickens/wolves/
+mooshrooms) is at its console breeding limit refuses love-mode entry and
+tells the feeder the source message (live spawn-boundary check pending).
+Manual spawning, placed entities and animal despawn/protection are
 unfinished, and Horizon's category scheduling remains in use. This is not
 the full Legacy mob-cap gamerule.
 
@@ -118,7 +122,9 @@ work. This project has not reached full GUI or gameplay parity.
   help-page changes.
 - Replaces Nether/End travel and same-dimension respawn transitions with
   Legacy4J's translated entering/leaving/respawning header geometry and
-  animated eight-block loading indicator.
+  animated eight-block loading indicator. The header now reads Horizon's
+  stock transition cause directly (death respawn vs login vs travel),
+  instead of a fork-gated surface.
 - Adds a live crafting recipe browser only beside crafting-table screens.
   Personal inventory crafting remains unchanged. It reads Horizon's current crafting recipes, draws
   their real result and ingredient items, supports pointer, wheel and keyboard
@@ -402,7 +408,7 @@ the owner's table-only crafting scope while working through this list.
 - [ ] Legacy GUI lighting
 - [?] Legacy font rendering — Source-equivalent font/resource behavior needs investigation.
 - [!] Legacy UI textures — Bundled GUI texture lookup: API 01.
-- [~] Legacy screen transitions — Dimension/respawn drawings exist; other transitions and cause handling remain.
+- [~] Legacy screen transitions — Dimension/respawn drawings exist and the stock transition cause now selects the header; other transitions remain, live checks pending.
 - [ ] Legacy menu animations
 - [ ] Legacy gamma shader
 - [ ] Terrain fog behavior
@@ -416,7 +422,7 @@ the owner's table-only crafting scope while working through this list.
 - [!] Legacy creative flight behavior — Inner travel/speed/collision targets unavailable on the pinned build: API 15.
 - [!] Legacy elytra momentum — Inner movement integration is unavailable; API 15.
 - [~] Elytra camera banking — Public roll hook and saved toggle implemented. Legacy interpolation and secondary yaw are pending.
-- [~] Legacy mob-cap behavior — Opt-in natural quotas only; breeding/manual/despawn/scheduling remain.
+- [~] Legacy mob-cap behavior — Opt-in natural quotas plus love-mode breeding refusals wired; manual/despawn/scheduling remain, live checks pending.
 - [!] Legacy potion-related tweaks — Vanilla-cauldron saved block-entity ownership rejected: API 17; experiment disabled.
 - [~] Legacy controller movement behavior — Source curves are partial; full gameplay mappings/interactions remain.
 - [ ] Legacy interaction behavior
