@@ -19,6 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod audio;
 mod client_options;
+mod containers;
 mod controller;
 mod credits;
 mod flight_camera;
@@ -2185,6 +2186,12 @@ impl Hooks for LegacyHorizon {
         self.audio.sync(host);
         self.interface.sync(host);
         hud::sync(host);
+        #[cfg(feature = "fork-screen-slots")]
+        if event.screen.id == "inventory"
+            && let Some(menu) = event.screen.menu
+        {
+            containers::apply(host, menu);
+        }
         if event.screen.id == TITLE_SCREEN {
             if self.page.load(Ordering::Relaxed) == PAGE_CREDITS_ROLL {
                 credits::draw(

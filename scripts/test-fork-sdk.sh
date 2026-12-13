@@ -16,6 +16,7 @@ cat >> "$scratch/Cargo.toml" <<'TOML'
 [features]
 fork-title-api = []
 fork-pause-options = []
+fork-screen-slots = []
 TOML
 cd "$scratch"
-cargo test --features fork-title-api,fork-pause-options
+cargo test --features fork-title-api,fork-pause-options,fork-screen-slots
