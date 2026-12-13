@@ -35,3 +35,16 @@ All 36 standalone tests passed with both fork features enabled and with the
 stock SDK. Live launcher verification of the new paths remains pending.
 
 🤖 Agent: GPT-6.2-Sol via Codex wrote the title and loading integrations and ran the tests.
+
+The fork title build also reads the active splash selected by Horizon.
+Horizon provides no splash when its Hide Splash Texts setting is enabled.
+The replacement title draws the text in available space above or below the
+buttons. Exit Game confirmation now calls the public shutdown request on
+fork builds. The stock build still uses its existing native quit adapter.
+
+All 36 tests passed on each SDK. The engine's three quit tests passed,
+including the integrated-world save and lock release checks. The title
+request queue test also passed. Live splash rendering and the Play Game
+destinations still need a launcher check.
+
+🤖 Agent: GPT-6.2-Sol via Codex wrote the splash and quit migrations and ran the tests.

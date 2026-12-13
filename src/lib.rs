@@ -613,6 +613,15 @@ fn draw_dimension_loading(
     );
 }
 
+fn request_exit_game(_host: &dyn ClientHost) {
+    #[cfg(feature = "fork-title-api")]
+    {
+        let _ = _host.request_client_quit();
+    }
+    #[cfg(not(feature = "fork-title-api"))]
+    QUIT_REQUESTED.store(true, Ordering::Relaxed);
+}
+
 fn draw_title_background(event: &mut ScreenRenderPostEvent<'_>) {
     let size = event.draw.size();
 
@@ -675,6 +684,26 @@ fn draw_menu(
         );
     } else if title_screen {
         draw_title_background(event);
+        #[cfg(feature = "fork-title-api")]
+        if let Some(splash) = host.title_splash() {
+            let lines = wrap_text(event, &splash, (size[0] - 24.0).min(300.0));
+            let buttons = menu_button_rects::<7>(size);
+            let first = buttons[0][1];
+            let last = buttons[labels.len() - 1][1];
+            let (start, limit) = if first >= 93.0 {
+                (83.0, first)
+            } else {
+                (last + BUTTON_HEIGHT + 4.0, size[1] - 10.0)
+            };
+            for (i, line) in lines.iter().take(2).enumerate() {
+                let y = start + i as f32 * 10.0;
+                if y + 9.0 >= limit {
+                    break;
+                }
+                let x = (size[0] - event.draw.text_width(line)) / 2.0;
+                event.draw.text(line, [x, y], 0xFFFF_D65A, true);
+            }
+        }
     }
 
     for (index, label) in labels.iter().enumerate() {
@@ -2088,7 +2117,7 @@ impl Hooks for LegacyHorizon {
                 client_options::toggle(key, value);
             }
             if page == PAGE_EXIT && index == 1 {
-                QUIT_REQUESTED.store(true, Ordering::Relaxed);
+                request_exit_game(host);
                 return Flow::Cancel;
             }
             if page == PAGE_RESET_SETTINGS && index == 1 {
@@ -2351,7 +2380,7 @@ impl Hooks for LegacyHorizon {
                     return Flow::Cancel;
                 }
                 if page == PAGE_EXIT && current == 1 {
-                    QUIT_REQUESTED.store(true, Ordering::Relaxed);
+                    request_exit_game(host);
                     return Flow::Cancel;
                 }
                 if page == PAGE_RESET_SETTINGS && current == 1 {
