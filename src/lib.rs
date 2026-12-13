@@ -397,7 +397,7 @@ pub struct LegacyHorizon {
     store_category: AtomicUsize,
     crafting_focus: AtomicUsize,
     crafting_scroll: AtomicUsize,
-    crafting_request: AtomicUsize,
+    crafting_request: std::sync::Mutex<Option<String>>,
     crafting_status: AtomicUsize,
     crafting_category: AtomicUsize,
     play_tab: AtomicUsize,
@@ -967,6 +967,15 @@ fn crafting_browser_fits(stock_left: f32) -> bool {
     stock_left >= 164.0
 }
 
+fn crafting_panel_rect([stock_x, stock_y, _, stock_height]: [f32; 4]) -> [f32; 4] {
+    [
+        stock_x - 160.0,
+        (stock_y + (stock_height - 215.0) / 2.0).floor().max(0.0),
+        154.0,
+        215.0,
+    ]
+}
+
 fn crafting_tab_rect(panel: [f32; 4], index: usize) -> [f32; 4] {
     [
         panel[0] + 13.0 + index as f32 * 34.0,
@@ -989,7 +998,7 @@ fn draw_crafting_menu(
         .iter()
         .filter(|recipe| crafting_category_matches(recipe, category))
         .collect();
-    let [width, height] = event.draw.size();
+    let [_, height] = event.draw.size();
     let stock_left = event.screen.rect[0];
     if !crafting_browser_fits(stock_left) {
         event.draw.text(
@@ -1000,12 +1009,7 @@ fn draw_crafting_menu(
         );
         return;
     }
-    let panel_x = if stock_left >= 164.0 {
-        stock_left - 160.0
-    } else {
-        4.0
-    };
-    let panel = [panel_x, ((height - 215.0) / 2.0).floor(), 154.0, 215.0];
+    let panel = crafting_panel_rect(event.screen.rect);
     let _ = host.apply_screen_blur();
     play_menu::bevel(event.draw, panel, false);
     event
@@ -1113,10 +1117,10 @@ fn draw_crafting_menu(
         }
     }
     let footer = match status {
-        2 => "Recipe placed",
+        2 => "Recipe placement requested",
         3 => "Recipe could not be placed",
         4 => "Recipe transfer requested",
-        _ => "Select recipe",
+        _ => "Enter: select recipe",
     };
     event.draw.text(
         footer,
@@ -1124,7 +1128,6 @@ fn draw_crafting_menu(
         0xFF48_4848,
         false,
     );
-    let _ = width;
 }
 
 fn list_window(selected: usize, count: usize) -> (usize, usize) {
@@ -1863,40 +1866,45 @@ impl Hooks for LegacyHorizon {
         self.audio.sync(host);
         self.interface.sync(host);
         hud::sync(host);
-        let request = self.crafting_request.swap(0, Ordering::Relaxed);
-        if request == 0
-            || !host
-                .observed_screen_id()
-                .is_some_and(|screen| screen.id == "inventory")
+        let Some(recipe_id) = self.crafting_request.lock().unwrap().take() else {
+            return;
+        };
+        if !host
+            .observed_screen_id()
+            .is_some_and(|screen| screen.id == "inventory")
         {
             return;
         }
-        let index = request - 1;
-        let recipes = host.recipes_of_type("minecraft:crafting");
-        let Some(recipe) = recipes
-            .iter()
-            .filter(|recipe| {
-                crafting_category_matches(recipe, self.crafting_category.load(Ordering::Relaxed))
-            })
-            .nth(index)
-        else {
+        #[cfg(feature = "fork-title-api")]
+        if !host
+            .current_screen()
+            .is_some_and(|screen| screen.menu.as_deref() == Some("minecraft:crafting"))
+        {
             return;
-        };
-        let book_ids = host.recipe_book_ids(&recipe.id);
+        }
+        if !host
+            .recipes_of_type("minecraft:crafting")
+            .iter()
+            .any(|recipe| recipe.id == recipe_id)
+        {
+            self.crafting_status.store(3, Ordering::Relaxed);
+            return;
+        }
+        let book_ids = host.recipe_book_ids(&recipe_id);
         if let Some(book_id) = book_ids.first() {
             let status = match host.place_recipe(*book_id, false) {
                 Ok(()) => 2,
                 Err(error) => {
                     eprintln!(
                         "Legacy Horizon: place_recipe refused {}: {error}",
-                        recipe.id
+                        recipe_id
                     );
                     3
                 }
             };
             self.crafting_status.store(status, Ordering::Relaxed);
         } else {
-            host.transfer_recipe_id(&recipe.id, false);
+            host.transfer_recipe_id(&recipe_id, false);
             self.crafting_status.store(4, Ordering::Relaxed);
         }
     }
@@ -1992,6 +2000,13 @@ impl Hooks for LegacyHorizon {
         draw_dimension_loading(host, event);
     }
 
+    fn screen_closing(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenClosingEvent<'_>) {
+        if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
+            self.crafting_request.lock().unwrap().take();
+            self.crafting_status.store(0, Ordering::Relaxed);
+        }
+    }
+
     fn screen_render_pre(&self, _: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow {
         if event.screen.id == TITLE_SCREEN || event.screen.id == pause_menu::SCREEN {
             // The title's and the pause menu's normal drawing is replaced, then
@@ -2080,26 +2095,13 @@ impl Hooks for LegacyHorizon {
                 return Flow::Continue;
             }
             let recipes = host.recipes_of_type("minecraft:crafting");
-            let count = recipes
+            let category = self.crafting_category.load(Ordering::Relaxed);
+            let visible: Vec<_> = recipes
                 .iter()
-                .filter(|recipe| {
-                    crafting_category_matches(
-                        recipe,
-                        self.crafting_category.load(Ordering::Relaxed),
-                    )
-                })
-                .count();
-            let panel_x = if event.screen.rect[0] >= 164.0 {
-                event.screen.rect[0] - 160.0
-            } else {
-                4.0
-            };
-            let panel = [
-                panel_x,
-                event.screen.rect[1] + ((event.screen.rect[3] - 215.0) / 2.0).floor(),
-                154.0,
-                215.0,
-            ];
+                .filter(|recipe| crafting_category_matches(recipe, category))
+                .collect();
+            let count = visible.len();
+            let panel = crafting_panel_rect(event.screen.rect);
             let start = self
                 .crafting_scroll
                 .load(Ordering::Relaxed)
@@ -2107,8 +2109,7 @@ impl Hooks for LegacyHorizon {
             let visible_count = (count - start).min(10);
             for category in 0..4 {
                 if contains(crafting_tab_rect(panel, category), event.screen.mouse) {
-                    // A queued row index belongs to the previous category.
-                    self.crafting_request.store(0, Ordering::Relaxed);
+                    self.crafting_request.lock().unwrap().take();
                     self.crafting_category.store(category, Ordering::Relaxed);
                     self.crafting_focus.store(0, Ordering::Relaxed);
                     self.crafting_scroll.store(0, Ordering::Relaxed);
@@ -2122,8 +2123,8 @@ impl Hooks for LegacyHorizon {
             {
                 self.crafting_focus
                     .store(start + visible_index, Ordering::Relaxed);
-                self.crafting_request
-                    .store(start + visible_index + 1, Ordering::Relaxed);
+                *self.crafting_request.lock().unwrap() =
+                    Some(visible[start + visible_index].id.clone());
                 play_button_sound(host);
                 return Flow::Cancel;
             }
@@ -2321,20 +2322,25 @@ impl Hooks for LegacyHorizon {
             return Flow::Continue;
         }
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
-            let count = host
-                .recipes_of_type("minecraft:crafting")
+            let recipes = host.recipes_of_type("minecraft:crafting");
+            let category = self.crafting_category.load(Ordering::Relaxed);
+            let visible: Vec<_> = recipes
                 .iter()
-                .filter(|recipe| {
-                    crafting_category_matches(
-                        recipe,
-                        self.crafting_category.load(Ordering::Relaxed),
-                    )
-                })
-                .count();
+                .filter(|recipe| crafting_category_matches(recipe, category))
+                .collect();
+            let count = visible.len();
             if count == 0 {
                 return Flow::Continue;
             }
             let current = self.crafting_focus.load(Ordering::Relaxed).min(count - 1);
+            if matches!(
+                event.key,
+                "key.keyboard.enter" | "key.keyboard.keypad.enter"
+            ) {
+                *self.crafting_request.lock().unwrap() = Some(visible[current].id.clone());
+                play_button_sound(host);
+                return Flow::Cancel;
+            }
             let next = match event.key {
                 "key.keyboard.left" => Some(current.saturating_sub(1)),
                 "key.keyboard.right" => Some((current + 1).min(count - 1)),

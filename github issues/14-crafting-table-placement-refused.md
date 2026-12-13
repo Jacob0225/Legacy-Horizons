@@ -63,3 +63,18 @@ which merged as `1283159e37e606a8d3b180ef7110a2f2e1c00024`. The pinned
 f037744 SDK still uses the earlier active-book check in
 `mod_recipe_screen`. Placement needs a live test on a build containing
 the fix. The separate slot-layout report remains open.
+
+## Port follow-up
+
+The browser now queues the selected recipe ID and resolves a live display
+ID only when the request runs. It discards requests when the table closes
+or the category changes. With the fork SDK it also checks the current menu
+type before dispatch. Mouse activation and Enter share the same dispatch
+path. The browser reports that placement was requested because the host
+call does not confirm that the server filled the grid.
+
+All 36 mod tests passed on each SDK. The fork's engine fixture recognized a
+server-opened crafting table and its recipe book. A live test that places
+ingredients from the Legacy browser is still pending.
+
+🤖 Agent: GPT-6.2-Sol via Codex wrote the browser changes and ran the checks.
