@@ -1,5 +1,29 @@
 # Gameplay port status — 2026-11-20
 
+## Game Options reference pass (2026-11-25)
+
+Compared `Reference-Images/settings/game-options-fd4b123910a6b1ab.png`
+(Legacy4J 1.9.1, 2560×1440, scale 4) against `OptionsScreen.GAME_OPTIONS`,
+`PanelVListScreen` and `TickBox` in Legacy4J. The standard page now has the
+250×162 centered panel; checkbox rows at 109/124/139/154; two disabled
+16-high settings; and Languages/Mods at 207/230 in the 640×360 GUI space.
+Panel and checkbox drawing uses horizontal pixel runs derived from the
+bundled, attributed sprites. Panel gray is adjusted to the older reference's
+208 value; the measured panel outline is 1.5 GUI pixels, with a 3-pixel bevel
+and shadow gray 106. Run `python3 scripts/generate-game-options-pixels.py` (Pillow)
+when the bundled source sprites change; it regenerates only the pixel data.
+This fallback does not resolve generic atlas lookup for other artwork.
+
+The existing saved Auto-Jump/View Bobbing actions are retained. A native idle
+request opens Horizon's real Language or Mods page through `open_options_at`;
+MCP verified both and their return navigation. Extra settings, including
+Death/Advancement Messages, remain on the previous list behind Advanced
+Options (O or its pointer target); that list is not a reference-perfect
+Advanced Game Options port. Checkbox focus records currently have button
+semantics because the public DrawContext only registers buttons/text fields.
+Unsupported settings remain disabled; font, panorama, glyphs and button
+artwork still prevent full parity. See TESTING.md for final build evidence.
+
 ## PR integration and local launcher instance (2026-11-21)
 
 PRs 1–4 were reviewed as a stack, built/tested on Linux, and merged in order

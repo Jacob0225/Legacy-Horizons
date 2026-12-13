@@ -62,3 +62,19 @@ The mod can render a pixel-matching button and consume its input, but it must ei
 - Opening and closing hooks observe the transition normally.
 - The API refuses invalid contexts without panicking.
 
+
+## Native fallback verified 2026-11-25
+
+On pinned f037744, the existing native `Game::idle` adapter can consume a
+mod-owned page request and call `Game::open_options_at(true, Page::Language)`
+or `Page::Mods`. Horizon MCP verified both destinations and their Done/Back
+return to the replacement Game Options page. These are Horizon's built-in
+screens, not Legacy4J visual ports. This narrows the original report: opening
+these two destinations is no longer blocked for this native implementation;
+the ordinary ClientHost navigation request and world/server flow remain
+separate concerns. No engine fork is needed for this fallback.
+
+An attempt to read the current upstream report through the owner's GitHub CLI
+returned `Could not resolve to a Repository with the name 'horizon-rust/horizon'`.
+This note is local evidence, not a claim about the issue's current upstream
+status. No duplicate issue or unverified follow-up was posted.

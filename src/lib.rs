@@ -6,7 +6,7 @@
 
 use mod_api::client::hud_layout::PoseOp;
 use mod_api::{
-    CameraRollEvent, ClientHost, ClientTickPreEvent, DimensionTransition,
+    ClientHost, ClientTickPreEvent, DimensionTransition,
     DimensionTransitionReason, DimensionTransitionScreen, DimensionTransitionScreenDrawEvent,
     DrawContext, Flow, GuiDraw, Hooks, Identifier, PackType,
     RegisterDimensionTransitionScreenEvent, RegistrationContext, ScreenKeyPressedPreEvent,
@@ -25,6 +25,7 @@ mod credits;
 mod flight_camera;
 #[cfg(test)]
 mod flight_math;
+mod game_options;
 mod hud;
 mod interface;
 mod mobcaps;
@@ -190,7 +191,7 @@ const CONTROLLER_OPTIONS: [&str; 9] = [
     "Reset Controller Binds",
     "Smooth Movement: ON",
 ];
-const GAME_OPTIONS: [&str; 10] = [
+const ADVANCED_GAME_OPTIONS: [&str; 10] = [
     "Auto Jump: ON",
     "View Bobbing: ON",
     "Flying View Rolling: ON",
@@ -201,6 +202,16 @@ const GAME_OPTIONS: [&str; 10] = [
     "Look Sensitivity: 100%",
     "Difficulty: Normal",
     "Announce Advancements: OFF",
+];
+const GAME_OPTIONS: [&str; 8] = [
+    "Auto-Jump",
+    "View Bobbing",
+    "Flying View Rolling",
+    "Hints",
+    "Autosave Interval: Unavailable",
+    "Difficulty: Unavailable",
+    "Languages",
+    "Mods",
 ];
 const AUDIO_OPTIONS: [&str; 4] = [
     "Music: 100%",
@@ -389,6 +400,12 @@ const PAGE_USER_INTERFACE: usize = 18;
 const PAGE_RESET_SETTINGS: usize = 19;
 const PAGE_STORE_CATEGORY: usize = 20;
 const PAGE_CREDITS_ROLL: usize = 21;
+const PAGE_ADVANCED_GAME_OPTIONS: usize = 22;
+
+static NATIVE_OPTIONS_PAGE: AtomicUsize = AtomicUsize::new(0);
+pub fn take_native_options_page() -> usize {
+    NATIVE_OPTIONS_PAGE.swap(0, Ordering::Relaxed)
+}
 
 #[derive(Default)]
 pub struct LegacyHorizon {
@@ -767,6 +784,7 @@ fn option_page(page: usize) -> Option<(&'static [&'static str], &'static str)> {
         PAGE_KEY_BINDS => Some((&KEY_BIND_OPTIONS, "Key Binds")),
         PAGE_CONTROLLER => Some((&CONTROLLER_OPTIONS, "Controller")),
         PAGE_GAME_OPTIONS => Some((&GAME_OPTIONS, "Game Options")),
+        PAGE_ADVANCED_GAME_OPTIONS => Some((&ADVANCED_GAME_OPTIONS, "Advanced Game Options")),
         PAGE_AUDIO => Some((&AUDIO_OPTIONS, "Audio")),
         PAGE_GRAPHICS => Some((&GRAPHICS_OPTIONS, "Graphics")),
         PAGE_USER_INTERFACE => Some((&USER_INTERFACE_OPTIONS, "User Interface")),
@@ -860,8 +878,10 @@ fn vanilla_bool_setting(
         (PAGE_MOUSE_SETTINGS, 2) => ("invertXMouse", input.invert_x),
         (PAGE_MOUSE_SETTINGS, 3) => ("invertYMouse", input.invert_y),
         (PAGE_MOUSE_SETTINGS, 8) => ("discrete_mouse_scroll", input.discrete_scroll),
-        (PAGE_GAME_OPTIONS, 0) => ("autoJump", input.auto_jump),
-        (PAGE_GAME_OPTIONS, 1) => ("bobView", host.graphics_options().view_bobbing),
+        (PAGE_GAME_OPTIONS | PAGE_ADVANCED_GAME_OPTIONS, 0) => ("autoJump", input.auto_jump),
+        (PAGE_GAME_OPTIONS | PAGE_ADVANCED_GAME_OPTIONS, 1) => {
+            ("bobView", host.graphics_options().view_bobbing)
+        }
         _ => return None,
     })
 }
@@ -872,8 +892,8 @@ fn interface_setting(page: usize, index: usize) -> Option<interface::Setting> {
         (PAGE_USER_INTERFACE, 0) => Some(Hud),
         (PAGE_USER_INTERFACE, 1) => Some(Hand),
         (PAGE_USER_INTERFACE, 2) => Some(GameMessages),
-        (PAGE_GAME_OPTIONS, 4) => Some(DeathMessages),
-        (PAGE_GAME_OPTIONS, 9) => Some(AdvancementMessages),
+        (PAGE_ADVANCED_GAME_OPTIONS, 4) => Some(DeathMessages),
+        (PAGE_ADVANCED_GAME_OPTIONS, 9) => Some(AdvancementMessages),
         (PAGE_CONTROLLER, 8) => Some(SmoothControllerMovement),
         (PAGE_GAME_OPTIONS, 2) => Some(FlyingViewRolling),
         _ => None,
@@ -901,7 +921,7 @@ fn option_label(
         (PAGE_CONTROLLER, 3) => Some(on_off(controller::inverted_look()).into()),
         (PAGE_CONTROLLER, 5) => Some("25%".into()),
         (PAGE_CONTROLLER, 6) => Some("34%".into()),
-        (PAGE_MOUSE_SETTINGS, 0) | (PAGE_GAME_OPTIONS, 7) => {
+        (PAGE_MOUSE_SETTINGS, 0) | (PAGE_ADVANCED_GAME_OPTIONS, 7) => {
             Some(format!("{}%", (input.sensitivity * 200.0).round()))
         }
         (PAGE_MOUSE_SETTINGS, 1) => Some(format!(
@@ -911,8 +931,10 @@ fn option_label(
         (PAGE_MOUSE_SETTINGS, 2) => Some(on_off(input.invert_x).into()),
         (PAGE_MOUSE_SETTINGS, 3) => Some(on_off(input.invert_y).into()),
         (PAGE_MOUSE_SETTINGS, 8) => Some(on_off(input.discrete_scroll).into()),
-        (PAGE_GAME_OPTIONS, 0) => Some(on_off(input.auto_jump).into()),
-        (PAGE_GAME_OPTIONS, 1) => Some(on_off(host.graphics_options().view_bobbing).into()),
+        (PAGE_GAME_OPTIONS | PAGE_ADVANCED_GAME_OPTIONS, 0) => Some(on_off(input.auto_jump).into()),
+        (PAGE_GAME_OPTIONS | PAGE_ADVANCED_GAME_OPTIONS, 1) => {
+            Some(on_off(host.graphics_options().view_bobbing).into())
+        }
         (PAGE_AUDIO, 1) => Some(format!(
             "{}%",
             (host.audio_options().master_volume * 100.0).round()
@@ -1666,6 +1688,7 @@ fn draw_page(
                 "No installed Legacy4J store content was found in this category.",
             );
         }
+        PAGE_GAME_OPTIONS => game_options::draw(host, event, keyboard_focus, interface),
         page if option_page(page).is_some() => {
             let (labels, title) = option_page(page).expect("checked above");
             draw_option_page(
@@ -1733,6 +1756,7 @@ fn parent_page(page: usize) -> Option<(usize, usize)> {
         PAGE_KEY_BINDS => Some((PAGE_CONTROLS, 1)),
         PAGE_CONTROLLER => Some((PAGE_CONTROLS, 2)),
         PAGE_GAME_OPTIONS => Some((PAGE_SETTINGS, 0)),
+        PAGE_ADVANCED_GAME_OPTIONS => Some((PAGE_GAME_OPTIONS, 0)),
         PAGE_AUDIO => Some((PAGE_SETTINGS, 1)),
         PAGE_GRAPHICS => Some((PAGE_SETTINGS, 2)),
         PAGE_USER_INTERFACE => Some((PAGE_SETTINGS, 3)),
@@ -1772,7 +1796,9 @@ fn child_page(page: usize, index: usize) -> Option<usize> {
 }
 
 fn visible_button_window(page: usize, focus: usize) -> (usize, usize) {
-    if page == PAGE_HOW_TO_PLAY {
+    if page == PAGE_GAME_OPTIONS {
+        (0, GAME_OPTIONS.len())
+    } else if page == PAGE_HOW_TO_PLAY {
         list_window(focus, HOW_TO_PLAY_SECTIONS.len())
     } else if let Some((labels, _)) = option_page(page) {
         list_window(focus, labels.len())
@@ -1947,7 +1973,7 @@ impl Hooks for LegacyHorizon {
         self.audio.filter(event.sound);
     }
 
-    fn camera_roll(&self, host: &dyn ClientHost, event: &mut CameraRollEvent) {
+    fn camera_roll(&self, host: &dyn ClientHost, event: &mut mod_api::CameraRollEvent) {
         if self
             .interface
             .enabled(interface::Setting::FlyingViewRolling)
@@ -2306,6 +2332,14 @@ impl Hooks for LegacyHorizon {
             play_button_sound(host);
             return Flow::Cancel;
         }
+        if page == PAGE_GAME_OPTIONS
+            && contains(game_options::advanced_rect(size), event.screen.mouse)
+        {
+            self.page
+                .store(PAGE_ADVANCED_GAME_OPTIONS, Ordering::Relaxed);
+            self.keyboard_focus.store(0, Ordering::Relaxed);
+            return Flow::Cancel;
+        }
         if page == PAGE_PLAY_GAME {
             if contains([12.0, size[1] - 27.0, 86.0, 24.0], event.screen.mouse) {
                 self.page.store(PAGE_TITLE, Ordering::Relaxed);
@@ -2339,6 +2373,8 @@ impl Hooks for LegacyHorizon {
                 menu_button_rects::<7>(size)[visible_index]
             } else if page == PAGE_HOW_TO_PLAY {
                 how_to_play_button_rect(size, visible_index, visible_count)
+            } else if page == PAGE_GAME_OPTIONS {
+                game_options::control_rect(size, visible_index)
             } else if option_page(page).is_some() {
                 option_button_rect(size, visible_index)
             } else if page == PAGE_EXIT || page == PAGE_RESET_SETTINGS {
@@ -2350,6 +2386,12 @@ impl Hooks for LegacyHorizon {
         });
         if let Some(visible_index) = clicked {
             let index = start + visible_index;
+            if page == PAGE_GAME_OPTIONS && (3..6).contains(&index) {
+                return Flow::Cancel;
+            }
+            if page == PAGE_GAME_OPTIONS && index >= 6 {
+                NATIVE_OPTIONS_PAGE.store(index - 5, Ordering::Relaxed);
+            }
             if page == PAGE_AUDIO && index >= 2 {
                 self.audio.toggle(index - 2);
             }
@@ -2396,6 +2438,11 @@ impl Hooks for LegacyHorizon {
                 );
             }
             // Do not let the hidden Horizon title activate a different button.
+            return Flow::Cancel;
+        }
+        if page == PAGE_GAME_OPTIONS || page == PAGE_ADVANCED_GAME_OPTIONS {
+            // The owned page covers the title: clicks in its gaps must not
+            // activate hidden stock title buttons.
             return Flow::Cancel;
         }
         Flow::Continue
@@ -2530,6 +2577,12 @@ impl Hooks for LegacyHorizon {
         }
         let page = self.page.load(Ordering::Relaxed);
         let count = page_button_count(page);
+        if page == PAGE_GAME_OPTIONS && event.key == "key.keyboard.o" {
+            self.page
+                .store(PAGE_ADVANCED_GAME_OPTIONS, Ordering::Relaxed);
+            self.keyboard_focus.store(0, Ordering::Relaxed);
+            return Flow::Cancel;
+        }
         if page == PAGE_PLAY_GAME {
             let tab = self.play_tab.load(Ordering::Relaxed).min(2);
             match event.key {
@@ -2610,6 +2663,13 @@ impl Hooks for LegacyHorizon {
             "key.keyboard.up" => Some(current.checked_sub(1).unwrap_or(count - 1)),
             "key.keyboard.down" => Some((current + 1) % count),
             "key.keyboard.enter" | "key.keyboard.keypad.enter" => {
+                if page == PAGE_GAME_OPTIONS && (3..6).contains(&current) {
+                    return Flow::Cancel;
+                }
+                if page == PAGE_GAME_OPTIONS && current >= 6 {
+                    NATIVE_OPTIONS_PAGE.store(current - 5, Ordering::Relaxed);
+                    return Flow::Cancel;
+                }
                 if let Some((key, value)) = vanilla_bool_setting(host, page, current) {
                     client_options::toggle(key, value);
                     play_button_sound(host);

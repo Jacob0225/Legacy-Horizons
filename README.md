@@ -22,13 +22,19 @@ completion from the presence of a menu or experiment.
 **Updated background requirement:** match the corresponding Legacy4J screen
 in [Reference-Images/](Reference-Images/). The owner accepts backgrounds and
 panels where the original menu has them; the earlier blanket clear-background
-rule is superseded. Keep genuinely clear screens clear. Current settings
-pages still use the earlier clear treatment and need comparison/rework against
-these references, including checkbox/slider layout rather than only backings.
+rule is superseded. Keep genuinely clear screens clear. Game Options now uses
+its reference-sized panel, checkboxes and control positions. Other settings
+pages still need their own reference comparison and rework.
 
-Earlier clear-background progress capture (not the visual target for every menu):
+Game Options progress (2560×1440, GUI scale 4; incomplete visual parity):
 
-![Game Options directly over the panorama](gui-game-options-clear.png)
+![Game Options with reference-sized panel and checkboxes](gui-game-options-reference-progress.png)
+
+Auto-Jump and View Bobbing apply and save. Languages/Mods open Horizon's real
+built-in pages; those destinations still need Legacy styling. The visible
+Advanced Options prompt preserves the existing extra settings. Flying View
+Rolling is available. Hints, Autosave Interval and Difficulty remain disabled. The panorama,
+font, prompt glyphs and button artwork still differ from the reference.
 
 ## Gameplay work
 
@@ -214,11 +220,11 @@ the owner's table-only crafting scope while working through this list.
 - [~] Play Game menu — Load/Create/Join panel and navigation; world/server actions remain incomplete.
 - [!] Singleplayer world selection — Title-state/action surfaces: APIs 02–03.
 - [~] Multiplayer menu — Join tab scaffolding; connection/server flows are unfinished.
-- [~] Settings menu — Menu hierarchy and selected saved toggles work; many settings remain unfinished.
+- [~] Settings menu — Game Options reference panel/checkbox geometry and saved toggles; Languages/Mods native destinations work. Other layouts/settings remain unfinished.
 - [~] Help & Options menu — Navigation works; skin and other destinations remain partial.
 - [x] How To Play menu — 43-entry index and article reader exercised in Horizon MCP; clear background.
 - [~] Change Skin menu — Clear button-list scaffolding; skin actions/preview are unfinished.
-- [ ] Mods menu
+- [~] Mods menu — Working built-in destination from Game Options; Legacy screen styling is pending.
 - [ ] Patch/Update Notes menu
 - [x] Exit Game confirmation — Confirmed native graceful shutdown and successful client exit in Horizon MCP.
 - [~] Controller navigation across menus — Replacement title pages work; not all in-world menus are ported.
@@ -288,30 +294,30 @@ the owner's table-only crafting scope while working through this list.
 - [x] Recipe previews — Real result and ingredient previews observed in the side browser.
 - [ ] Recipe ingredient tooltips
 - [~] Crafting table interface — Browser is table-only; Legacy panel/slot replacement is unfinished.
-- [ ] Player inventory crafting — Intentionally left unchanged; do not apply the table layout to it.
+- [~] Player inventory crafting — Classic-crafting slot places on the fork build (set_screen_slot); panel/entity still vanilla; live check pending. Table layout stays table-only.
 - [ ] Controller crafting navigation
 
 ### 6. Container and Utility Screens
 
-- [!] Chest interface — Live slot layout/hitboxes: API 07.
-- [!] Large chest interface — Live slot layout/hitboxes: API 07.
-- [!] Furnace interface — Live slot layout/hitboxes: API 07.
-- [!] Blast furnace interface — Live slot layout/hitboxes: API 07.
-- [!] Smoker interface — Live slot layout/hitboxes: API 07.
-- [!] Brewing stand interface — Live slot layout/hitboxes: API 07.
-- [!] Enchanting table interface — Live slot layout/hitboxes: API 07.
-- [!] Anvil interface — Live slot layout/hitboxes: API 07.
-- [!] Smithing table interface — Live slot layout/hitboxes: API 07.
-- [!] Grindstone interface — Live slot layout/hitboxes: API 07.
-- [!] Stonecutter interface — Live slot layout/hitboxes: API 07.
-- [!] Loom interface — Live slot layout/hitboxes: API 07.
-- [!] Cartography table interface — Live slot layout/hitboxes: API 07.
-- [!] Beacon interface — Live slot layout/hitboxes: API 07.
-- [!] Shulker box interface — Live slot layout/hitboxes: API 07.
-- [!] Hopper interface — Live slot layout/hitboxes: API 07.
-- [!] Dispenser interface — Live slot layout/hitboxes: API 07.
-- [!] Dropper interface — Live slot layout/hitboxes: API 07.
-- [!] Villager trading interface — Live slot layout/hitboxes: API 07.
+- [~] Chest interface — legacy 21px slot grid on the fork build (set_screen_slot); panel/title/labels still vanilla; live check pending.
+- [~] Large chest interface — legacy 21px slot grid on the fork build; panel/title/labels still vanilla; live check pending.
+- [~] Furnace interface — legacy slot places on the fork build; panel/labels still vanilla; live check pending.
+- [~] Blast furnace interface — legacy slot places on the fork build; panel/labels still vanilla; live check pending.
+- [~] Smoker interface — legacy slot places on the fork build; panel/labels still vanilla; live check pending.
+- [~] Brewing stand interface — legacy slot places on the fork build; panel/labels still vanilla; live check pending.
+- [~] Enchanting table interface — legacy slot places on the fork build; panel/buttons still vanilla; live check pending.
+- [~] Anvil interface — legacy slot places on the fork build; panel/name field still vanilla; live check pending.
+- [~] Smithing table interface — legacy slot places on the fork build; panel/labels still vanilla; live check pending.
+- [~] Grindstone interface — legacy slot places on the fork build; panel/labels still vanilla; live check pending.
+- [~] Stonecutter interface — legacy slot places on the fork build; panel/recipe list still vanilla; live check pending.
+- [~] Loom interface — legacy slot places on the fork build; panel/pattern list still vanilla; live check pending.
+- [~] Cartography table interface — legacy slot places on the fork build; panel/name field still vanilla; live check pending.
+- [~] Beacon interface — legacy slot places on the fork build; panel/power buttons still vanilla; live check pending.
+- [~] Shulker box interface — legacy 21px slot grid on the fork build; panel/title/labels still vanilla; live check pending.
+- [~] Hopper interface — legacy centred 5-slot row on the fork build; panel still vanilla; live check pending.
+- [~] Dispenser interface — legacy centred 3x3 grid on the fork build; panel/title/labels still vanilla; live check pending.
+- [~] Dropper interface — legacy centred 3x3 grid on the fork build; panel/title/labels still vanilla; live check pending.
+- [~] Villager trading interface — legacy slot places on the fork build; panel/trade list still vanilla; live check pending.
 - [!] Horse inventory interface — Live slot layout/hitboxes: API 07.
 
 ### 7. Controller Support
@@ -370,7 +376,7 @@ the owner's table-only crafting scope while working through this list.
 ### 10. Settings and Options
 
 - [~] Legacy settings layout — Clear button lists and scrolling work; exact source controls remain incomplete.
-- [~] Game options — Selected native and mod-owned toggles work; remaining rows are unfinished.
+- [~] Game options — Reference-sized panel/checkbox layout, saved toggles and working Languages/Mods routes tested; advanced page and unavailable settings remain incomplete.
 - [~] Graphics options — Read-only/scaffold page; no complete source settings implementation.
 - [~] Audio options — Cave/cart switches and elytra sound policy work; music/master sliders remain.
 - [~] Controller options — Invert Look and Smooth Movement work; other controls remain unfinished.

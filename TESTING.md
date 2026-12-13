@@ -1,4 +1,45 @@
-# Test the merged PR build
+# Test Legacy Horizons
+
+## Latest state (2026-12-13, Dec 6 pin)
+
+Pinned to the 2026-12-06 Nightly SDK (`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`);
+the Nov 21 pin can no longer be resolved by launcher 0.2.109. HUD mixins target
+`Game::hud_layers_into` (16 `gui_layer` calls) with `&*batch` parameter
+bindings. 49 standalone tests pass on the stock Dec 6 SDK (40 prior + 9
+container-layout tests). Container slot layouts (chest family, furnaces,
+brewing, workstations, beacon, merchant, crafter, personal inventory) are
+implemented behind the fork-only `fork-screen-slots` feature using
+`set_screen_slot`; stock builds keep vanilla layouts. Panels, titles and
+labels for those screens are still vanilla, and live in-game verification of
+the fork layouts awaits an MCP-capable host. The fork test script
+(`scripts/test-fork-sdk.sh ../horizon-legacy-fork`) exercises the committed
+tree against the fork SDK.
+
+## Latest GUI build (2026-11-25)
+
+The same **Legacy Horizons - PR Test** instance selected
+`native-f037744-36ead2a807e4` at the time, with the Game Options reference pass.
+Open **Play → Help & Options → Settings → Game Options**.
+
+- Panel/control positions follow `game-options-fd4b123910a6b1ab.png` at
+  2560×1440 and GUI scale 4. The screenshot is
+  `gui-game-options-reference-progress.png`; it is an actual Horizon capture.
+- Auto-Jump and View Bobbing were toggled through Horizon MCP and their
+  effective values were read on returning from Languages. They were then
+  checked after a full client restart.
+- Languages and Mods open the real built-in Horizon pages. Done/Back returns
+  to Game Options. These destinations do not yet have Legacy appearance.
+- Click **O Show Advanced Options** (or press O on a physical keyboard) for
+  the retained extra settings; controller Back returns to Game Options.
+- Flying View Rolling, Hints, Autosave Interval and Difficulty are disabled.
+  No slider thumb or saved value is invented for these unimplemented settings.
+- Checkbox records use button semantics in the pinned DrawContext API.
+  Font, panorama, prompt glyphs and button artwork differ from Legacy4J.
+
+36 standalone tests passed against the pinned SDK, including a reference-derived
+layout check. The development-only lock expansion was tested with `--locked
+--offline`, then the native package lock was restored. Native build passed.
+Older captures and build identifiers below document earlier test sessions.
 
 ## Ready-to-play instance on Jacob's computer
 
