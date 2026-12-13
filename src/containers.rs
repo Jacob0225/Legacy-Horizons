@@ -321,6 +321,36 @@ fn crafter() -> Vec<(usize, [f32; 2])> {
     out
 }
 
+/// Mount inventory (`AbstractMountInventoryScreenMixin`): saddle (14, 21),
+/// body armor (14, 42); the chest grid (mount's column count, 3 rows) from
+/// (98, 21); player rows at 104/174. Horizon's mount menu is
+/// `horizon:mount<columns>`: saddle 0, armor 1, chest 2.., then inventory.
+fn mount(columns: usize) -> Vec<(usize, [f32; 2])> {
+    let mut out = vec![
+        (0, [centred(14.0, 215.0, WINDOW), 21.0]),
+        (1, [centred(14.0, 215.0, WINDOW), 42.0]),
+    ];
+    for i in 0..columns * 3 {
+        out.push((
+            2 + i,
+            [
+                centred(98.0 + (i % columns) as f32 * PITCH, 215.0, WINDOW),
+                21.0 + (i / columns) as f32 * PITCH,
+            ],
+        ));
+    }
+    let family = Family {
+        panel_w: 215.0,
+        window: WINDOW,
+        specials: &[],
+        inv_x: 14.0,
+        inv_y: 104.0,
+        hotbar_y: 174.0,
+    };
+    out.extend(family.build(2 + columns * 3));
+    out
+}
+
 /// Personal inventory (`InventoryScreenMixin`, classic crafting on):
 /// result (180, 40); 2×2 grid at (111, 30) by row (container slots 0–3 are
 /// grid slots 1–4 in menu order); armor down x=14 from y=14 (head y=14,
@@ -376,6 +406,13 @@ pub(super) fn layout(menu: &str) -> Option<Vec<(usize, [f32; 2])>> {
         "minecraft:merchant" => merchant(),
         "minecraft:crafter_3x3" => crafter(),
         "inventory" => personal_inventory(),
+        m if m.starts_with("horizon:mount") => match m["horizon:mount".len()..].parse() {
+            // `horizon:mount<n>` carries the mount's chest column count.
+            Ok(columns) => {
+                return Some(mount(columns));
+            }
+            Err(_) => return None,
+        },
         "minecraft:crafting" => return None,
         _ => return None,
     })
@@ -558,6 +595,37 @@ mod tests {
         assert_eq!(at(&slots, 45), [111.0 - S215, 77.0]);
         assert_eq!(at(&slots, 9), [14.0 - S215, 116.0]);
         assert_eq!(at(&slots, 44), [14.0 - S215 + 8.0 * 21.0, 186.0]);
+    }
+
+    #[test]
+    fn mount_inventory_follows_legacy4j() {
+        // Chestless mount: saddle, armor, 27 inventory, 9 hotbar.
+        let plain = layout("horizon:mount0").unwrap();
+        assert_eq!(plain.len(), 38);
+        assert_eq!(at(&plain, 0), [14.0 - S215, 21.0]);
+        assert_eq!(at(&plain, 1), [14.0 - S215, 42.0]);
+        assert_eq!(at(&plain, 2), [14.0 - S215, 104.0]);
+        assert_eq!(at(&plain, 29), [14.0 - S215, 174.0]);
+
+        // 5-column chest (donkey/mule): grid from (98, 21), 3 rows.
+        let chest = layout("horizon:mount5").unwrap();
+        assert_eq!(chest.len(), 2 + 15 + 36);
+        assert_eq!(at(&chest, 2), [98.0 - S215, 21.0]);
+        assert_eq!(at(&chest, 6), [98.0 - S215 + 4.0 * 21.0, 21.0]);
+        assert_eq!(at(&chest, 7), [98.0 - S215, 42.0]);
+        assert_eq!(at(&chest, 16), [98.0 - S215 + 4.0 * 21.0, 63.0]);
+        // Player rows follow the chest.
+        assert_eq!(at(&chest, 17), [14.0 - S215, 104.0]);
+        assert_eq!(at(&chest, 44), [14.0 - S215, 174.0]);
+
+        // Llama strength 3: 3 columns.
+        let llama = layout("horizon:mount3").unwrap();
+        assert_eq!(llama.len(), 2 + 9 + 36);
+        assert_eq!(at(&llama, 4), [98.0 - S215 + 2.0 * 21.0, 21.0]);
+        assert_eq!(at(&llama, 5), [98.0 - S215, 42.0]);
+
+        assert!(layout("horizon:mount").is_none());
+        assert!(layout("horizon:mountx").is_none());
     }
 
     #[test]
