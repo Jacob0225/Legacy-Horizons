@@ -48,3 +48,8 @@ request queue test also passed. Live splash rendering and the Play Game
 destinations still need a launcher check.
 
 🤖 Agent: GPT-6.2-Sol via Codex wrote the splash and quit migrations and ran the tests.
+
+The fork profile also uses the closing-save render hook to show a saving
+message and a bar when Horizon supplies progress. It never invents a
+percentage while the engine is waiting for the integrated server. The hook
+only changes rendering. Both SDK test suites passed with this addition.

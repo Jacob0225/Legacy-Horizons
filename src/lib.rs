@@ -1903,6 +1903,35 @@ impl Hooks for LegacyHorizon {
         }
     }
 
+    #[cfg(feature = "fork-title-api")]
+    fn closing_save_screen_draw(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ClosingSaveScreenDrawEvent<'_>,
+    ) -> Option<()> {
+        let [width, height] = event.draw.size();
+        let center = height / 2.0;
+        event.draw.fill([0.0, 0.0, width, height], 0xFF18_1B20);
+        let message = translated_label(host, "menu.savingLevel", "Saving world");
+        let text_width = event.draw.text_width(&message);
+        event.draw.text(
+            &message,
+            [(width - text_width) / 2.0, center - 12.0],
+            0xFFFF_FFFF,
+            false,
+        );
+        if let Some(progress) = event.progress.filter(|value| value.is_finite()) {
+            let bar = width.min(200.0) * 0.8;
+            let x = (width - bar) / 2.0;
+            event.draw.fill([x, center + 6.0, bar, 3.0], 0xFF44_4B56);
+            event.draw.fill(
+                [x, center + 6.0, bar * progress.clamp(0.0, 1.0), 3.0],
+                0xFF9B_DDAB,
+            );
+        }
+        Some(())
+    }
+
     fn dimension_transition_screen_draw(
         &self,
         host: &dyn ClientHost,
