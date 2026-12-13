@@ -318,7 +318,7 @@ the owner's table-only crafting scope while working through this list.
 - [~] Dispenser interface — legacy centred 3x3 grid on the fork build; panel/title/labels still vanilla; live check pending.
 - [~] Dropper interface — legacy centred 3x3 grid on the fork build; panel/title/labels still vanilla; live check pending.
 - [~] Villager trading interface — legacy slot places on the fork build; panel/trade list still vanilla; live check pending.
-- [!] Horse inventory interface — Live slot layout/hitboxes: API 07.
+- [~] Horse inventory interface — legacy slot grid on the fork build (set_screen_slot, mount menus); panel/entity/labels still vanilla; live check pending.
 
 ### 7. Controller Support
 
