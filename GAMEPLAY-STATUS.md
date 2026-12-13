@@ -1,5 +1,20 @@
 # Gameplay port status — 2026-11-20
 
+## How To Play input glyphs (Dec 2026)
+
+Help articles keep their ordered `controlIcon.*` arguments: each `%s`
+placeholder now resolves through Horizon's input-glyph surface by active
+device — bound action glyphs for vanilla mappings, physical keycaps for
+Legacy key defaults (crafting E, menu-tab brackets, fly arrows, cycle-held
+page keys), and pad buttons for Legacy's common icons in controller mode.
+Movement/camera common icons use stick-click glyphs because Horizon has no
+stick-tilt glyph; movement-axis action glyphs fall back to the missing-glyph
+box in controller mode. Eight unit tests cover component collection,
+placeholder substitution, paragraph splitting and the icon tables; stock and
+fork-feature suites pass 58/58. In-world contextual prompts and the HUD
+control-tooltip gap are still not drawn, so `src/hud.rs` keeps its distance
+arithmetic unchanged. Live visual check pending (needs MCP host).
+
 ## Container slot layouts (Dec 2026, fork)
 
 Slot places for the chest family, furnaces, brewing stand, workstations,
@@ -31,8 +46,9 @@ Death/Advancement Messages, remain on the previous list behind Advanced
 Options (O or its pointer target); that list is not a reference-perfect
 Advanced Game Options port. Checkbox focus records currently have button
 semantics because the public DrawContext only registers buttons/text fields.
-Unsupported settings remain disabled; font, panorama, glyphs and button
-artwork still prevent full parity. See TESTING.md for final build evidence.
+Unsupported settings remain disabled; font, panorama, in-game prompt glyphs
+and button artwork still prevent full parity (help-article glyphs are drawn;
+see the Dec 2026 note above). See TESTING.md for final build evidence.
 
 ## PR integration and local launcher instance (2026-11-21)
 
@@ -109,7 +125,8 @@ placement (`LegacyGuiElements.setup`, `prepareHUDRender`) at its defaults:
 the hotbar, the health/armor/food/air rows and the experience bar are scaled
 1.5× about the bottom centre (`getHUDScale`, HUD size 2) and raised 22.4 GUI
 pixels (`getHUDDistance` at distance 1.0; the 17.6 added for in-game control
-tooltips is left out because those prompts can't be drawn, API 06). The
+tooltips is left out because those in-world prompts are not drawn yet,
+API 06). The
 selected item name and the action bar keep their size and rise by as much as
 the health rows' top (41.9), keeping their stock gap. The unfocused chat moves
 in by 29 and up by 64 (`ChatComponentMixin`) through `customize_chat_overlay`;
@@ -147,15 +164,16 @@ saved to the config file), the 0.8 hold after a slot change, 50% distance, a
 tamed horse's hearts, Speed/Night Vision/Slowness icons, a `/bossbar`, and the
 item name over the armor row at size 3. Not done: Legacy4J's SD/FHD UI modes, its
 own boss-bar and effect-panel art (API 01), and its in-game control tooltips,
-which need Horizon's input glyphs (API 06, horizon-rust/horizon#18396, open).
+which need in-world prompt drawing on Horizon's input glyphs (API 06 surface
+now available and used in How To Play; HUD prompts remain unimplemented).
 A newly given effect's fly-in animation passes through the icon remap and can
 show away from the icons for a moment. Not tested: a controller, or
 hunger/poison/absorption rows.
 
-Container screens (chest, furnace family, brewing, anvil, trading…) stay stock:
-Legacy4J moves their slots, and the pinned API still can't move live slots or
-their hitboxes (API 07, horizon-rust/horizon#18397, open). The checklist marks
-them `[!]`.
+Container screens (chest, furnace family, brewing, anvil, trading…) were
+stock at the time of writing; Dec 2026 fork work now places their slots at
+Legacy4J positions (see the container slot layouts note above), with panels
+still vanilla and live verification pending. The checklist marks them `[~]`.
 
 ## Legacy pause menu (2026-11-21)
 

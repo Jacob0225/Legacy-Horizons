@@ -34,7 +34,8 @@ Auto-Jump and View Bobbing apply and save. Languages/Mods open Horizon's real
 built-in pages; those destinations still need Legacy styling. The visible
 Advanced Options prompt preserves the existing extra settings. Flying View
 Rolling is available. Hints, Autosave Interval and Difficulty remain disabled. The panorama,
-font, prompt glyphs and button artwork still differ from the reference.
+font, in-game prompt glyphs and button artwork still differ from the reference; active
+input glyphs are drawn in How To Play articles (live visual check pending).
 
 ## Gameplay work
 
@@ -103,7 +104,10 @@ work. This project has not reached full GUI or gameplay parity.
   confirmation now performs Horizon's normal graceful shutdown.
 - Implements the valid 43-entry How To Play index. Its articles are read from
   Legacy4J's original UI-definition JSON, translated through Horizon's active
-  language resources, formatting-cleaned, wrapped and scrollable.
+  language resources, formatting-cleaned, wrapped and scrollable. Each article's
+  control-icon placeholders resolve to Horizon's active input glyphs (bound
+  action, physical keycap or pad button by device); unknown icons show the
+  fallback box. Live visual check pending.
 - How To Play's list and article reader have no backing panel: their spaces
   stay clear over the panorama, as requested by the project owner.
 - Uses Legacy4J's translation keys for the title hierarchy and every How To
@@ -228,7 +232,7 @@ the owner's table-only crafting scope while working through this list.
 - [ ] Patch/Update Notes menu
 - [x] Exit Game confirmation — Confirmed native graceful shutdown and successful client exit in Horizon MCP.
 - [~] Controller navigation across menus — Replacement title pages work; not all in-world menus are ported.
-- [!] Controller button prompts — Active input glyph drawing: API 06.
+- [~] Controller button prompts — Active glyphs drawn in How To Play articles; in-game contextual prompts not drawn (API 06 surface now available). Live check pending.
 - [~] Legacy-style confirmation dialogs — Exit flow works; reset and other actions remain incomplete.
 
 ### 2. Pause Menu
@@ -260,15 +264,15 @@ the owner's table-only crafting scope while working through this list.
 - [!] Paper doll player preview — GUI player rendering: API 05.
 - [!] Paper doll animations — Depends on the missing GUI player-preview surface, API 05.
 - [ ] Auto-save indicator
-- [!] Controller action prompts — Active input glyph drawing: API 06.
+- [~] Controller action prompts — Active glyph surface wired in How To Play articles only; in-world action prompts not drawn (API 06). Live check pending.
 - [~] Legacy-style status effects display — Icons at Legacy4J's places and opacity; its panel art can't be drawn (API 01).
 
 ### 4. Inventory
 
-- [!] Legacy survival inventory — Replacement live slot layout/hitboxes: API 07; stock inventory remains.
+- [~] Legacy survival inventory — Personal-inventory slots placed at Legacy4J positions on the fork (fork-screen-slots); panels/textures/live check pending.
 - [ ] Legacy creative inventory
 - [ ] Legacy inventory textures
-- [!] Legacy inventory slot layout — Replacement live slot layout/hitboxes: API 07.
+- [~] Legacy inventory slot layout — Fork slot placement at Legacy4J positions for personal/inventory and container menus; panels/textures/live check pending.
 - [ ] Legacy inventory navigation
 - [ ] Controller cursor movement
 - [ ] Controller item selection
@@ -334,7 +338,7 @@ the owner's table-only crafting scope while working through this list.
 - [ ] Controller inventory navigation
 - [~] Controller menu navigation — D-pad/stick/confirm/back exercised on replacement title pages.
 - [?] Controller vibration — No Legacy-specific haptic implementation/device verification recorded.
-- [!] Context-sensitive button prompts — Active input glyph drawing: API 06.
+- [!] Context-sensitive button prompts — No in-world prompt drawing yet; the API 06 glyph surface is available and used in How To Play only.
 - [ ] Controller hotbar navigation
 - [ ] Controller crafting controls
 - [?] Controller disconnect handling — Legacy-equivalent behavior has not been verified.
@@ -435,7 +439,7 @@ the owner's table-only crafting scope while working through this list.
 - [x] Tutorial categories — Valid 43-entry How To Play index implemented and tested.
 - [~] Tutorial pages — Source JSON reader/translation/wrapping works; not every article has a complete live audit.
 - [x] Tutorial navigation — Index and article selection/back/scroll behavior tested with mouse and keyboard.
-- [!] Controller instruction prompts — Active input glyph drawing: API 06.
+- [~] Controller instruction prompts — How To Play articles draw active glyphs for each device; stick-tilt glyphs approximate as stick clicks, live check pending.
 - [ ] Tutorial world support
 - [ ] Advanced gameplay hints
 - [ ] Context-sensitive hints
@@ -473,7 +477,7 @@ the owner's table-only crafting scope while working through this list.
 - [~] Custom GUI rendering — Several pages render; textures/previews/layouts remain incomplete.
 - [~] GUI input handling — Title and browser interactions tested; full screen coverage is unfinished.
 - [~] Controller input integration — Native title and movement adapters tested; broader source input remains.
-- [~] Inventory screen integration — Stock container context is used; Legacy replacement slots require API 07.
+- [~] Inventory screen integration — Container context is used with fork-placed slots (fork-screen-slots); stock panels/textures remain, live check pending.
 - [~] Crafting screen integration — Table browser works; placement/layout remain APIs 14/07.
 - [!] World creation screen integration — Public title/world actions are missing: APIs 02–03; creation port is unfinished.
 - [~] HUD rendering integration — HUD/hand/outline switches work; no complete Legacy HUD layout.

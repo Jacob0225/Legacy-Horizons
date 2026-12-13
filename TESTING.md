@@ -35,7 +35,8 @@ Open **Play → Help & Options → Settings → Game Options**.
 - Flying View Rolling, Hints, Autosave Interval and Difficulty are disabled.
   No slider thumb or saved value is invented for these unimplemented settings.
 - Checkbox records use button semantics in the pinned DrawContext API.
-  Font, panorama, prompt glyphs and button artwork differ from Legacy4J.
+  Font, panorama, in-game prompt glyphs and button artwork differ from
+  Legacy4J; How To Play articles draw active input glyphs (live check pending).
 
 36 standalone tests passed against the pinned SDK, including a reference-derived
 layout check. The development-only lock expansion was tested with `--locked
