@@ -2040,6 +2040,21 @@ impl Hooks for LegacyHorizon {
     }
 
     #[cfg(feature = "fork-title-api")]
+    fn crafting_table_slots(
+        &self,
+        _: &dyn ClientHost,
+        event: &mut mod_api::CraftingTableSlotsEvent<'_>,
+    ) {
+        for (index, position) in event.positions[..9].iter_mut().enumerate() {
+            *position = [
+                30.0 + (index % 3) as f32 * 22.0,
+                16.0 + (index / 3) as f32 * 19.0,
+            ];
+        }
+        event.positions[9] = [132.0, 35.0];
+    }
+
+    #[cfg(feature = "fork-title-api")]
     fn screen_room_left(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenRoomLeftEvent<'_>) {
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
             event.left = event

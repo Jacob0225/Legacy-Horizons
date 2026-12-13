@@ -65,3 +65,17 @@ The mod can reproduce the frame and labels, but it cannot align the live items a
 - Overrides are scoped to the current screen/menu and disappear when it closes or changes.
 - The API does not change backing storage, acceptance rules, slot indices or server packet semantics.
 - Invalid rectangles or stale/foreign menus receive a typed refusal and cannot panic the client.
+
+## Horizon fork progress
+
+The fork's `legacy-horizons/mod-support` branch adds
+`Hooks::crafting_table_slots`. Legacy Horizons uses it to space the nine
+table inputs and move the result in its fork build. Each moved slot keeps
+its menu ID and uses the same position for item rendering and hit testing.
+The stock SDK build continues to use Horizon's stock slots.
+
+This covers the crafting table inputs and result. Independently positioning
+player inventory slots and other vanilla container slots, resizing slots,
+and hiding slots are still open.
+
+🤖 Agent: Codex implemented the crafting-table positions hook and its use in Legacy Horizons.
