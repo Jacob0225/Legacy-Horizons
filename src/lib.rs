@@ -6,9 +6,9 @@
 
 use mod_api::client::hud_layout::PoseOp;
 use mod_api::{
-    ClientHost, ClientTickPreEvent, DimensionTransition,
+    ClientHost, ClientTickPreEvent, ControllerButton, DimensionTransition,
     DimensionTransitionReason, DimensionTransitionScreen, DimensionTransitionScreenDrawEvent,
-    DrawContext, Flow, GuiDraw, Hooks, Identifier, PackType,
+    DrawContext, Flow, GuiDraw, Hooks, Identifier, InputGlyph, PackType,
     RegisterDimensionTransitionScreenEvent, RegistrationContext, ScreenKeyPressedPreEvent,
     ScreenMouseButtonPressedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent,
     ScreenRenderPreEvent, SoundPlay, Text,
@@ -1433,22 +1433,323 @@ fn draw_confirmation(
     }
 }
 
-fn collect_message_keys(value: &Value, keys: &mut Vec<String>) {
+/// One piece of a Legacy4J common icon (`CommonIcon`): a physical
+/// keyboard/mouse key, a controller button, or literal text such as `+`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum CommonPart {
+    Physical(&'static str),
+    Pad(ControllerButton),
+    Literal(&'static str),
+}
+
+/// The keyboard/mouse side of a Legacy4J common icon. Physical names are
+/// Horizon's (`key.keyboard.left.shift`, `key.mouse.left`, ...). The
+/// menu-tab/page defaults are Legacy4J's own binding defaults (`[`, `]`,
+/// arrow keys); Horizon has no mapping registered for them yet.
+fn common_keyboard_parts(name: &str) -> &'static [CommonPart] {
+    use CommonPart::{Literal, Physical};
+    match name {
+        "player_movement" => &[
+            Physical("key.keyboard.w"),
+            Physical("key.keyboard.a"),
+            Physical("key.keyboard.s"),
+            Physical("key.keyboard.d"),
+        ],
+        "camera_movement" | "pointer_movement" => &[Physical("key.mouse.left")],
+        "menu_quick_action" => &[
+            Physical("key.mouse.left"),
+            Literal("+"),
+            Physical("key.keyboard.left.shift"),
+        ],
+        "navigation" => &[
+            Physical("key.keyboard.up"),
+            Physical("key.keyboard.left"),
+            Physical("key.keyboard.down"),
+            Physical("key.keyboard.right"),
+        ],
+        "horizontal_navigation" => &[
+            Physical("key.keyboard.left"),
+            Physical("key.keyboard.right"),
+        ],
+        "vertical_navigation" => &[
+            Physical("key.keyboard.up"),
+            Physical("key.keyboard.down"),
+        ],
+        "control_page" => &[
+            Physical("key.keyboard.left.shift"),
+            Literal("+"),
+            Physical("key.keyboard.left"),
+            Literal("  "),
+            Physical("key.keyboard.right"),
+        ],
+        "control_tab" => &[
+            Physical("key.keyboard.left.bracket"),
+            Literal("  "),
+            Physical("key.keyboard.right.bracket"),
+        ],
+        "control_type" => &[
+            Physical("key.keyboard.left.shift"),
+            Literal("+"),
+            Physical("key.keyboard.left.bracket"),
+            Literal("  "),
+            Physical("key.keyboard.right.bracket"),
+        ],
+        "left_crafting_type" => &[
+            Physical("key.keyboard.left.shift"),
+            Literal("+"),
+            Physical("key.keyboard.left.bracket"),
+        ],
+        "right_crafting_type" => &[
+            Physical("key.keyboard.left.shift"),
+            Literal("+"),
+            Physical("key.keyboard.right.bracket"),
+        ],
+        "bundle_selection" => &[
+            Physical("key.keyboard.1"),
+            Literal("  "),
+            Physical("key.keyboard.9"),
+            Literal("  "),
+            Physical("key.mouse.left"),
+        ],
+        "press" => &[Physical("key.keyboard.enter")],
+        "option" => &[Physical("key.keyboard.o")],
+        "extra" => &[Physical("key.keyboard.x")],
+        "menu_main_action" => &[Physical("key.mouse.left")],
+        "menu_off_action" => &[Physical("key.mouse.right")],
+        "left_tab" => &[Physical("key.keyboard.left.bracket")],
+        "right_tab" => &[Physical("key.keyboard.right.bracket")],
+        "cancel_binding" => &[Physical("key.keyboard.escape")],
+        _ => &[],
+    }
+}
+
+/// The controller side of a Legacy4J common icon. Face buttons are named by
+/// position (`South` is the confirm face, `North` the top face), matching
+/// Horizon's glyph families. Stick entries are stick *clicks*: Horizon has
+/// no stick-tilt glyph, so movement prompts show the click art instead of
+/// Legacy4J's tilt art.
+fn common_controller_parts(name: &str) -> &'static [CommonPart] {
+    use CommonPart::{Literal, Pad};
+    match name {
+        "player_movement" | "camera_movement" | "pointer_movement" | "navigation"
+        | "horizontal_navigation" | "vertical_navigation" => &[Pad(ControllerButton::LeftStick)],
+        "control_page" => &[Pad(ControllerButton::RightStick)],
+        "bundle_selection" => &[Pad(ControllerButton::RightStick)],
+        "menu_quick_action" | "option" => &[Pad(ControllerButton::North)],
+        "control_tab" => &[
+            Pad(ControllerButton::LeftBumper),
+            Literal("  "),
+            Pad(ControllerButton::RightBumper),
+        ],
+        "control_type" => &[
+            Pad(ControllerButton::LeftTrigger),
+            Literal("  "),
+            Pad(ControllerButton::RightTrigger),
+        ],
+        "left_crafting_type" => &[Pad(ControllerButton::LeftTrigger)],
+        "right_crafting_type" => &[Pad(ControllerButton::RightTrigger)],
+        "press" | "menu_main_action" => &[Pad(ControllerButton::South)],
+        "extra" | "menu_off_action" => &[Pad(ControllerButton::West)],
+        "left_tab" => &[Pad(ControllerButton::LeftBumper)],
+        "right_tab" => &[Pad(ControllerButton::RightBumper)],
+        "cancel_binding" => &[Pad(ControllerButton::Select)],
+        _ => &[],
+    }
+}
+
+/// A vanilla gameplay mapping behind a `controlIcon.key.<action>` name.
+/// `input_glyph` resolves it against the active device, so one table serves
+/// keyboard and controller alike.
+fn icon_mapping_action(name: &str) -> Option<&'static str> {
+    Some(match name.strip_prefix("key.")? {
+        "attack" => "key.attack",
+        "pickItem" => "key.pickItem",
+        "use" => "key.use",
+        "forward" => "key.forward",
+        "left" => "key.left",
+        "back" => "key.back",
+        "right" => "key.right",
+        "jump" => "key.jump",
+        "sneak" => "key.sneak",
+        "sprint" => "key.sprint",
+        "inventory" => "key.inventory",
+        "drop" => "key.drop",
+        "swapOffhand" => "key.swapOffhand",
+        "chat" => "key.chat",
+        "advancements" => "key.advancements",
+        "playerlist" => "key.playerlist",
+        "screenshot" => "key.screenshot",
+        "togglePerspective" => "key.togglePerspective",
+        _ => return None,
+    })
+}
+
+/// Legacy4J's own key mappings (`controlIcon.legacy.key.*`): the crafting
+/// key and the four creative-flight keys, plus held-item cycling. The
+/// inventory key is a vanilla mapping and goes through `icon_mapping_action`'s
+/// sibling path instead.
+fn legacy_key_icon(
+    host: &dyn ClientHost,
+    name: &str,
+    controller_driving: bool,
+) -> Option<Vec<ResolvedIcon>> {
+    let glyph = |glyph: Option<InputGlyph>| {
+        Some(vec![glyph.map_or(ResolvedIcon::Text("□".into()), ResolvedIcon::Glyph)])
+    };
+    match name {
+        "legacy.key.crafting" => {
+            // Legacy4J defaults crafting to E; its controller default is the
+            // left face button (its `LEFT_BUTTON` binding).
+            if controller_driving {
+                glyph(host.controller_input_glyph(ControllerButton::West))
+            } else {
+                glyph(host.key_input_glyph("key.keyboard.e"))
+            }
+        }
+        "legacy.key.inventory" => glyph(host.input_glyph("key.inventory")),
+        "legacy.key.flyUp" => {
+            fly_key(host, controller_driving, "key.keyboard.up", ControllerButton::DPadUp)
+        }
+        "legacy.key.flyDown" => {
+            fly_key(host, controller_driving, "key.keyboard.down", ControllerButton::DPadDown)
+        }
+        "legacy.key.flyLeft" => {
+            fly_key(host, controller_driving, "key.keyboard.left", ControllerButton::DPadLeft)
+        }
+        "legacy.key.flyRight" => {
+            fly_key(
+                host,
+                controller_driving,
+                "key.keyboard.right",
+                ControllerButton::DPadRight,
+            )
+        }
+        "legacy.key.cycleHeldLeft" => {
+            // Legacy4J defaults held-item cycling to PageDown/PageUp.
+            if controller_driving {
+                glyph(host.controller_input_glyph(ControllerButton::LeftBumper))
+            } else {
+                glyph(host.key_input_glyph("key.keyboard.page.down"))
+            }
+        }
+        "legacy.key.cycleHeldRight" => {
+            if controller_driving {
+                glyph(host.controller_input_glyph(ControllerButton::RightBumper))
+            } else {
+                glyph(host.key_input_glyph("key.keyboard.page.up"))
+            }
+        }
+        _ => None,
+    }
+}
+
+fn fly_key(
+    host: &dyn ClientHost,
+    controller_driving: bool,
+    physical: &str,
+    button: ControllerButton,
+) -> Option<Vec<ResolvedIcon>> {
+    let glyph = if controller_driving {
+        host.controller_input_glyph(button)
+    } else {
+        host.key_input_glyph(physical)
+    };
+    Some(vec![glyph.map_or(ResolvedIcon::Text("□".into()), ResolvedIcon::Glyph)])
+}
+
+/// Whether controller glyphs are driving right now, probed through a bound
+/// action both devices share (`key.jump`): in controller mode the probe
+/// carries controller artwork, otherwise a keyboard keycap.
+fn controller_driving_glyphs(host: &dyn ClientHost) -> bool {
+    matches!(host.input_glyph("key.jump"), Some(glyph) if glyph.controller().is_some())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum ResolvedIcon {
+    Glyph(InputGlyph),
+    Text(String),
+}
+
+/// Resolve one `controlIcon.*` element the way Legacy4J's
+/// `LegacyGuiElements` does: common icons switch with the active control
+/// type, and `controlIcon.key.*` / `controlIcon.legacy.key.*` follow the
+/// mapping's current binding. `None` means the name is unknown here.
+fn resolve_control_icon(host: &dyn ClientHost, id: &str) -> Option<Vec<ResolvedIcon>> {
+    let name = id.strip_prefix("controlIcon.").unwrap_or(id);
+    if let Some(action) = icon_mapping_action(name) {
+        return Some(vec![
+            host.input_glyph(action)
+                .map_or(ResolvedIcon::Text("□".into()), ResolvedIcon::Glyph),
+        ]);
+    }
+    let driving = controller_driving_glyphs(host);
+    if let Some(parts) = legacy_key_icon(host, name, driving) {
+        return Some(parts);
+    }
+    let parts = if driving {
+        common_controller_parts(name)
+    } else {
+        common_keyboard_parts(name)
+    };
+    if parts.is_empty() {
+        return None;
+    }
+    Some(
+        parts
+            .iter()
+            .map(|part| match *part {
+                CommonPart::Physical(key) => host
+                    .key_input_glyph(key)
+                    .map_or(ResolvedIcon::Text("□".into()), ResolvedIcon::Glyph),
+                CommonPart::Pad(button) => host
+                    .controller_input_glyph(button)
+                    .map_or(ResolvedIcon::Text("□".into()), ResolvedIcon::Glyph),
+                CommonPart::Literal(text) => ResolvedIcon::Text(text.to_owned()),
+            })
+            .collect(),
+    )
+}
+
+/// A `(translate key, ordered control-icon args)` pair from a UI definition.
+/// Legacy4J repeats messages across scale branches, sometimes with
+/// different args, so deduplication keeps the pair, not just the key.
+#[derive(Clone, Debug, PartialEq)]
+struct MessageComponent {
+    key: String,
+    args: Vec<String>,
+}
+
+fn collect_message_components(value: &Value, out: &mut Vec<MessageComponent>) {
     match value {
         Value::Object(object) => {
             if let Some(key) = object.get("translate").and_then(Value::as_str)
                 && key.contains("_message")
-                && !keys.iter().any(|existing| existing == key)
             {
-                keys.push(key.to_owned());
+                let args = object
+                    .get("args")
+                    .and_then(Value::as_array)
+                    .map(|values| {
+                        values
+                            .iter()
+                            .filter_map(|arg| arg.as_str().map(str::to_owned))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let component = MessageComponent {
+                    key: key.to_owned(),
+                    args,
+                };
+                if !out.contains(&component) {
+                    out.push(component);
+                }
             }
             for child in object.values() {
-                collect_message_keys(child, keys);
+                collect_message_components(child, out);
             }
         }
         Value::Array(values) => {
             for child in values {
-                collect_message_keys(child, keys);
+                collect_message_components(child, out);
             }
         }
         _ => {}
@@ -1465,31 +1766,197 @@ fn strip_legacy_formatting(text: &str) -> String {
             plain.push(c);
         }
     }
-    plain.replace("%s", "□")
+    plain
 }
 
-fn how_to_play_text(host: &dyn ClientHost, section: usize) -> String {
+/// One piece of a help-article paragraph: literal text, or a `controlIcon.*`
+/// element standing in for one `%s` placeholder.
+#[derive(Clone, Debug, PartialEq)]
+enum ArticleSegment {
+    Text(String),
+    Icon(String),
+}
+
+/// Substitute `icons` into the `%s` placeholders of `text` in order. A
+/// placeholder with no icon left shows Legacy4J's missing-glyph box; icons
+/// beyond the placeholder count are dropped, as an unused translation
+/// argument would be.
+fn split_message(text: &str, icons: &[String]) -> Vec<ArticleSegment> {
+    let mut segments = Vec::new();
+    let mut placeholders = text.split("%s");
+    let Some(first) = placeholders.next() else {
+        return segments;
+    };
+    if !first.is_empty() {
+        segments.push(ArticleSegment::Text(first.to_owned()));
+    }
+    for (index, piece) in placeholders.enumerate() {
+        match icons.get(index) {
+            Some(icon) => segments.push(ArticleSegment::Icon(icon.clone())),
+            None => segments.push(ArticleSegment::Text("□".into())),
+        }
+        if !piece.is_empty() {
+            segments.push(ArticleSegment::Text(piece.to_owned()));
+        }
+    }
+    segments
+}
+
+/// Split substituted segments into paragraphs at the translation's newlines.
+fn paragraphize(segments: Vec<ArticleSegment>) -> Vec<Vec<ArticleSegment>> {
+    let mut paragraphs: Vec<Vec<ArticleSegment>> = vec![Vec::new()];
+    for segment in segments {
+        match segment {
+            ArticleSegment::Text(text) => {
+                let mut pieces = text.split('\n');
+                if let Some(first) = pieces.next() {
+                    if !first.is_empty() {
+                        paragraphs
+                            .last_mut()
+                            .expect("paragraphs starts with one")
+                            .push(ArticleSegment::Text(first.to_owned()));
+                    }
+                }
+                for piece in pieces {
+                    paragraphs.push(Vec::new());
+                    if !piece.is_empty() {
+                        paragraphs
+                            .last_mut()
+                            .expect("just pushed")
+                            .push(ArticleSegment::Text(piece.to_owned()));
+                    }
+                }
+            }
+            icon @ ArticleSegment::Icon(_) => {
+                paragraphs
+                    .last_mut()
+                    .expect("paragraphs starts with one")
+                    .push(icon);
+            }
+        }
+    }
+    paragraphs
+}
+
+fn how_to_play_paragraphs(
+    host: &dyn ClientHost,
+    section: usize,
+) -> Vec<Vec<ArticleSegment>> {
     let section = section.min(HOW_TO_PLAY_IDS.len() - 1);
     let resource = format!(
         "legacy:ui_definitions/how_to_play/{}.json",
         HOW_TO_PLAY_IDS[section]
     );
     let Ok(id) = Identifier::parse(&resource) else {
-        return String::new();
+        return Vec::new();
     };
     let Some(bytes) = host.resource(PackType::ClientResources, &id) else {
-        return String::new();
+        return Vec::new();
     };
     let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
-        return String::new();
+        return Vec::new();
     };
-    let mut keys = Vec::new();
-    collect_message_keys(&value, &mut keys);
-    keys.into_iter()
-        .filter_map(|key| host.translate(&key))
-        .map(|text| strip_legacy_formatting(&text))
-        .collect::<Vec<_>>()
-        .join("\n\n")
+    let mut components = Vec::new();
+    collect_message_components(&value, &mut components);
+    let mut segments = Vec::new();
+    for component in &components {
+        let Some(text) = host.translate(&component.key) else {
+            continue;
+        };
+        if !segments.is_empty() {
+            segments.push(ArticleSegment::Text("\n\n".into()));
+        }
+        segments.extend(split_message(
+            &strip_legacy_formatting(&text),
+            &component.args,
+        ));
+    }
+    if segments.is_empty() {
+        return Vec::new();
+    }
+    paragraphize(segments)
+}
+
+/// A word or a resolved input glyph laid out on one article line.
+#[derive(Clone, Debug, PartialEq)]
+enum ArticleItem {
+    Word(String),
+    Glyph(InputGlyph),
+}
+
+struct ArticleLine {
+    items: Vec<ArticleItem>,
+    height: f32,
+}
+
+fn article_item_width(event: &ScreenRenderPostEvent<'_>, item: &ArticleItem) -> f32 {
+    match item {
+        ArticleItem::Word(word) => event.draw.text_width(word),
+        ArticleItem::Glyph(glyph) => glyph.size()[0],
+    }
+}
+
+/// Wrap article paragraphs (with `controlIcon.*` segments resolved through
+/// the host) to `width`. Glyphs keep their SDK layout size; a line grows to
+/// the tallest glyph on it. Unresolvable icons fall back to the
+/// missing-glyph box Legacy4J shows for an absent element.
+fn wrap_article(
+    host: &dyn ClientHost,
+    event: &ScreenRenderPostEvent<'_>,
+    paragraphs: &[Vec<ArticleSegment>],
+    width: f32,
+) -> Vec<ArticleLine> {
+    let space = event.draw.text_width(" ");
+    let mut lines = Vec::new();
+    for paragraph in paragraphs {
+        let mut items: Vec<ArticleItem> = Vec::new();
+        for segment in paragraph {
+            match segment {
+                ArticleSegment::Text(text) => {
+                    items.extend(text.split_whitespace().map(|word| ArticleItem::Word(word.to_owned())));
+                }
+                ArticleSegment::Icon(id) => match resolve_control_icon(host, id) {
+                    Some(parts) => items.extend(parts.into_iter().map(|part| match part {
+                        ResolvedIcon::Glyph(glyph) => ArticleItem::Glyph(glyph),
+                        ResolvedIcon::Text(text) => ArticleItem::Word(text),
+                    })),
+                    None => items.push(ArticleItem::Word("□".into())),
+                },
+            }
+        }
+        if items.is_empty() {
+            lines.push(ArticleLine { items, height: 10.0 });
+            continue;
+        }
+        let mut line: Vec<ArticleItem> = Vec::new();
+        let mut line_width = 0.0;
+        for item in items {
+            let item_width = article_item_width(event, &item);
+            let needed = if line.is_empty() { item_width } else { line_width + space + item_width };
+            if !line.is_empty() && needed > width {
+                lines.push(article_line(std::mem::take(&mut line)));
+                line_width = item_width;
+            } else {
+                line_width = needed;
+            }
+            line.push(item);
+        }
+        if !line.is_empty() {
+            lines.push(article_line(line));
+        }
+    }
+    lines
+}
+
+fn article_line(items: Vec<ArticleItem>) -> ArticleLine {
+    let height = items
+        .iter()
+        .map(|item| match item {
+            ArticleItem::Word(_) => 10.0,
+            ArticleItem::Glyph(glyph) => glyph.size()[1].max(10.0),
+        })
+        .fold(10.0, f32::max);
+    ArticleLine { items, height }
 }
 
 fn wrap_text(event: &ScreenRenderPostEvent<'_>, text: &str, width: f32) -> Vec<String> {
@@ -1542,22 +2009,40 @@ fn draw_how_to_play_article(
         0xFF80_FF80,
         true,
     );
-    let text = how_to_play_text(host, section);
+    let paragraphs = how_to_play_paragraphs(host, section);
     let fallback = "This Legacy4J help page has no readable text in the active resource packs.";
-    let lines = wrap_text(
-        event,
-        if text.is_empty() { fallback } else { &text },
-        rect[2] - 24.0,
-    );
-    let max_lines = ((rect[3] - 24.0) / 10.0).max(1.0) as usize;
-    for (row, line) in lines.iter().skip(scroll).take(max_lines).enumerate() {
-        event.draw.text(
-            line,
-            [rect[0] + 12.0, rect[1] + 10.0 + row as f32 * 10.0],
-            0xFFFF_FFFF,
-            true,
-        );
+    let paragraphs = if paragraphs.is_empty() {
+        vec![vec![ArticleSegment::Text(fallback.into())]]
+    } else {
+        paragraphs
+    };
+    let lines = wrap_article(host, event, &paragraphs, rect[2] - 24.0);
+    let space = event.draw.text_width(" ");
+    let mut y = rect[1] + 10.0;
+    for line in lines.iter().skip(scroll) {
+        if y + line.height > rect[1] + rect[3] - 14.0 {
+            break;
+        }
+        let mut x = rect[0] + 12.0;
+        for item in &line.items {
+            match item {
+                ArticleItem::Word(word) => {
+                    event.draw.text(word, [x, y], 0xFFFF_FFFF, true);
+                    x += event.draw.text_width(word);
+                }
+                ArticleItem::Glyph(glyph) => {
+                    let drawn = event.draw.input_glyph(glyph, [x, y], 0xFFFF_FFFF);
+                    if !drawn {
+                        event.draw.text(glyph.label(), [x, y], 0xFFFF_FFFF, true);
+                    }
+                    x += glyph.size()[0];
+                }
+            }
+            x += space;
+        }
+        y += line.height;
     }
+    let max_lines = ((rect[3] - 24.0) / 10.0).max(1.0) as usize;
     let arrow_y = rect[1] + rect[3] + 3.0;
     if scroll > 0
         && !event.draw.sprite(
@@ -2853,8 +3338,12 @@ mod tests {
             ],
             "title": {"translate": "legacy.menu.how_to_play.basics"}
         });
-        let mut keys = Vec::new();
-        collect_message_keys(&definition, &mut keys);
+        let mut components = Vec::new();
+        collect_message_components(&definition, &mut components);
+        let keys: Vec<&str> = components
+            .iter()
+            .map(|component| component.key.as_str())
+            .collect();
         assert_eq!(
             keys,
             [
@@ -2862,6 +3351,168 @@ mod tests {
                 "legacy.menu.how_to_play.basics_message_1"
             ]
         );
+    }
+
+    #[test]
+    fn message_components_keep_their_ordered_icon_args() {
+        let definition = serde_json::json!({
+            "first": {
+                "translate": "legacy.menu.how_to_play.basics_message",
+                "args": ["controlIcon.camera_movement", "controlIcon.player_movement", "controlIcon.key.jump"]
+            },
+            "second": {
+                "translate": "legacy.menu.how_to_play.basics_message_1",
+                "args": ["controlIcon.key.forward"]
+            },
+            "repeat": {
+                "translate": "legacy.menu.how_to_play.basics_message",
+                "args": ["controlIcon.camera_movement", "controlIcon.player_movement", "controlIcon.key.jump"]
+            }
+        });
+        let mut components = Vec::new();
+        collect_message_components(&definition, &mut components);
+        assert_eq!(components.len(), 2);
+        assert_eq!(components[0].key, "legacy.menu.how_to_play.basics_message");
+        assert_eq!(
+            components[0].args,
+            [
+                "controlIcon.camera_movement",
+                "controlIcon.player_movement",
+                "controlIcon.key.jump"
+            ]
+        );
+        assert_eq!(components[1].args, ["controlIcon.key.forward"]);
+    }
+
+    #[test]
+    fn same_key_with_different_args_is_not_a_duplicate() {
+        // Legacy4J's ender-chest definition repeats the key once without
+        // args and once with the use icon: both branches must survive.
+        let definition = serde_json::json!({
+            "a": {"translate": "legacy.menu.how_to_play.ender-chest_message"},
+            "b": {"translate": "legacy.menu.how_to_play.ender-chest_message", "args": ["controlIcon.key.use"]}
+        });
+        let mut components = Vec::new();
+        collect_message_components(&definition, &mut components);
+        assert_eq!(components.len(), 2);
+        assert!(components[0].args.is_empty());
+        assert_eq!(components[1].args, ["controlIcon.key.use"]);
+    }
+
+    #[test]
+    fn placeholders_take_icons_in_arg_order() {
+        let segments = split_message(
+            "Use %s to look around. Press %s to jump.",
+            &["controlIcon.camera_movement".into(), "controlIcon.key.jump".into()],
+        );
+        assert_eq!(
+            segments,
+            [
+                ArticleSegment::Text("Use ".into()),
+                ArticleSegment::Icon("controlIcon.camera_movement".into()),
+                ArticleSegment::Text(" to look around. Press ".into()),
+                ArticleSegment::Icon("controlIcon.key.jump".into()),
+                ArticleSegment::Text(" to jump.".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn placeholder_without_an_icon_shows_the_missing_glyph_box() {
+        let segments = split_message("Press %s now.", &[]);
+        assert_eq!(
+            segments,
+            [
+                ArticleSegment::Text("Press ".into()),
+                ArticleSegment::Text("□".into()),
+                ArticleSegment::Text(" now.".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn extra_icons_beyond_the_placeholders_are_dropped() {
+        let segments = split_message("Press %s.", &["controlIcon.press".into(), "controlIcon.option".into()]);
+        assert_eq!(segments.len(), 3);
+        assert_eq!(segments[1], ArticleSegment::Icon("controlIcon.press".into()));
+    }
+
+    #[test]
+    fn paragraphize_splits_translated_newlines() {
+        let mut segments = split_message(
+            &strip_legacy_formatting("§2TITLE§f\n\nFirst %s line. done.\nSecond."),
+            &["controlIcon.key.jump".into()],
+        );
+        // split_message keeps the text after the placeholder in one piece.
+        assert_eq!(segments[2], ArticleSegment::Text(" line. done.\nSecond.".into()));
+        segments[2] = ArticleSegment::Text(" line.".into());
+        segments.push(ArticleSegment::Text("\nSecond.".into()));
+        let paragraphs = paragraphize(segments);
+        assert_eq!(paragraphs.len(), 4);
+        assert_eq!(paragraphs[0], [ArticleSegment::Text("TITLE".into())]);
+        assert!(paragraphs[1].is_empty());
+        assert_eq!(
+            paragraphs[2],
+            [
+                ArticleSegment::Text("First ".into()),
+                ArticleSegment::Icon("controlIcon.key.jump".into()),
+                ArticleSegment::Text(" line.".into()),
+            ]
+        );
+        assert_eq!(paragraphs[3], [ArticleSegment::Text("Second.".into())]);
+    }
+
+    #[test]
+    fn common_icons_match_legacy4j_parts() {
+        use CommonPart::{Literal, Pad, Physical};
+        assert_eq!(
+            common_keyboard_parts("player_movement"),
+            &[
+                Physical("key.keyboard.w"),
+                Physical("key.keyboard.a"),
+                Physical("key.keyboard.s"),
+                Physical("key.keyboard.d"),
+            ]
+        );
+        assert_eq!(
+            common_keyboard_parts("menu_quick_action"),
+            &[
+                Physical("key.mouse.left"),
+                Literal("+"),
+                Physical("key.keyboard.left.shift"),
+            ]
+        );
+        assert_eq!(
+            common_controller_parts("control_tab"),
+            &[
+                Pad(ControllerButton::LeftBumper),
+                Literal("  "),
+                Pad(ControllerButton::RightBumper),
+            ]
+        );
+        assert_eq!(
+            common_controller_parts("press"),
+            &[Pad(ControllerButton::South)]
+        );
+        assert_eq!(
+            common_controller_parts("option"),
+            &[Pad(ControllerButton::North)]
+        );
+        assert!(common_keyboard_parts("nope").is_empty());
+        assert!(common_controller_parts("nope").is_empty());
+    }
+
+    #[test]
+    fn vanilla_mapping_icons_keep_their_action_ids() {
+        assert_eq!(icon_mapping_action("key.jump"), Some("key.jump"));
+        assert_eq!(icon_mapping_action("key.forward"), Some("key.forward"));
+        assert_eq!(icon_mapping_action("key.attack"), Some("key.attack"));
+        assert_eq!(icon_mapping_action("key.use"), Some("key.use"));
+        assert_eq!(icon_mapping_action("key.sneak"), Some("key.sneak"));
+        assert_eq!(icon_mapping_action("key.inventory"), Some("key.inventory"));
+        assert_eq!(icon_mapping_action("player_movement"), None);
+        assert_eq!(icon_mapping_action("legacy.key.crafting"), None);
+        assert_eq!(icon_mapping_action("key.notarealaction"), None);
     }
 
     #[test]
