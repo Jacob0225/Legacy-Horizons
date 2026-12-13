@@ -136,6 +136,7 @@ const STORE_BUTTONS: [&str; 7] = [
     "Soundtracks",
     "Legacy4J",
 ];
+#[cfg(not(feature = "fork-title-api"))]
 const CHANGE_SKIN_BUTTONS: [&str; 5] = [
     "TU3 Change Skin Screen: OFF",
     "Smooth Preview Scroll: ON",
@@ -1144,6 +1145,51 @@ fn scroll_list_focus(selected: usize, count: usize, scroll_y: f64) -> usize {
     }
 }
 
+#[cfg(feature = "fork-title-api")]
+fn draw_skin_preview(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+    use mod_api::{GuiEntityLook, GuiEntityView, GuiPlayerProfile, GuiPlayerProfileError};
+
+    let size @ [width, height] = event.draw.size();
+    draw_legacy_panorama(event, size);
+    let title = translated_label(host, "legacy.menu.change_skin", "Change Skin");
+    let subtitle = "Current skin";
+    for (text, y) in [(&title[..], 24.0), (subtitle, 38.0)] {
+        let x = (width - event.draw.text_width(text)) / 2.0;
+        event.draw.text(text, [x, y], 0xFFFF_FFFF, true);
+    }
+
+    let top = 56.0;
+    let bottom = height - 36.0;
+    if bottom <= top {
+        return;
+    }
+    let half_width = (width / 2.0 - 12.0).min(78.0);
+    if half_width <= 0.0 {
+        return;
+    }
+    let view = GuiEntityView::new(
+        [
+            width / 2.0 - half_width,
+            top,
+            width / 2.0 + half_width,
+            bottom,
+        ],
+        ((bottom - top) / 2.6).min(58.0),
+        0.0625,
+        GuiEntityLook::At(event.screen.mouse),
+    );
+    if let Err(error) = event.draw.player_profile(&GuiPlayerProfile::Local, view) {
+        let status = match error {
+            GuiPlayerProfileError::Pending => "Loading skin preview…",
+            _ => "Skin preview unavailable",
+        };
+        let x = (width - event.draw.text_width(status)) / 2.0;
+        event
+            .draw
+            .text(status, [x, (top + bottom) / 2.0], 0xFFFF_FFFF, true);
+    }
+}
+
 fn draw_panel_message(event: &mut ScreenRenderPostEvent<'_>, title: &str, message: &str) {
     let [width, height] = event.draw.size();
     draw_legacy_panorama(event, [width, height]);
@@ -1466,6 +1512,9 @@ fn draw_page(
             false,
             Some(("legacy.menu.store", "Minecraft Store")),
         ),
+        #[cfg(feature = "fork-title-api")]
+        PAGE_CHANGE_SKIN => draw_skin_preview(host, event),
+        #[cfg(not(feature = "fork-title-api"))]
         PAGE_CHANGE_SKIN => draw_menu(
             host,
             event,
@@ -1531,6 +1580,9 @@ fn page_button_count(page: usize) -> usize {
         PAGE_SETTINGS => SETTINGS_BUTTONS.len(),
         PAGE_PLAY_GAME => PLAY_GAME_TABS.len(),
         PAGE_STORE => STORE_BUTTONS.len(),
+        #[cfg(feature = "fork-title-api")]
+        PAGE_CHANGE_SKIN => 0,
+        #[cfg(not(feature = "fork-title-api"))]
         PAGE_CHANGE_SKIN => CHANGE_SKIN_BUTTONS.len(),
         PAGE_HOW_TO_PLAY => HOW_TO_PLAY_SECTIONS.len(),
         PAGE_HOW_TO_PLAY_ARTICLE | PAGE_LEADERBOARDS | PAGE_CREDITS_ROLL => 0,
@@ -2111,6 +2163,10 @@ impl Hooks for LegacyHorizon {
                     return Flow::Cancel;
                 }
             }
+            return Flow::Cancel;
+        }
+        #[cfg(feature = "fork-title-api")]
+        if page == PAGE_CHANGE_SKIN {
             return Flow::Cancel;
         }
         let (start, visible_count) = visible_button_window(page, focus);

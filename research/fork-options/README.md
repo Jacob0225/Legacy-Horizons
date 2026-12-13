@@ -53,3 +53,16 @@ The fork profile also uses the closing-save render hook to show a saving
 message and a bar when Horizon supplies progress. It never invents a
 percentage while the engine is waiting for the integrated server. The hook
 only changes rendering. Both SDK test suites passed with this addition.
+
+## Local skin preview
+
+The fork title profile uses Horizon's own player-profile renderer on the
+Change Skin page, including the local account or offline skin. It shows
+loading and failure states and tracks the pointer with the preview's look
+direction. Skin browsing, selection, and upload remain pending.
+
+Both SDK suites passed all 36 tests. Horizon's title-profile test passed
+with a cached skin and no world open. The mod's layout still needs a live
+launcher check.
+
+🤖 Agent: GPT-6.2-Sol via Codex wrote the preview integration and ran the tests.
