@@ -399,6 +399,7 @@ pub struct LegacyHorizon {
     crafting_focus: AtomicUsize,
     crafting_scroll: AtomicUsize,
     crafting_request: std::sync::Mutex<Option<String>>,
+    crafting_panel: std::sync::Mutex<Option<CraftingPanel>>,
     crafting_status: AtomicUsize,
     crafting_category: AtomicUsize,
     play_tab: AtomicUsize,
@@ -410,6 +411,14 @@ pub struct LegacyHorizon {
     interface: interface::Options,
     mobcaps: mobcaps::Policy,
     pause: pause_menu::PauseMenu,
+}
+
+impl LegacyHorizon {
+    fn visible_crafting_panel(&self, container: [f32; 4]) -> Option<[f32; 4]> {
+        (*self.crafting_panel.lock().unwrap())
+            .filter(|panel| panel.container == container)
+            .map(|panel| panel.rect)
+    }
 }
 
 fn menu_button_rects<const N: usize>(size: [f32; 2]) -> [[f32; 4]; N] {
@@ -964,17 +973,37 @@ fn crafting_category_matches(recipe: &mod_api::Recipe, category: usize) -> bool 
     category_name == ["building", "redstone", "equipment", "misc"][category.min(3)]
 }
 
-fn crafting_browser_fits(stock_left: f32) -> bool {
-    stock_left >= 164.0
+const CRAFTING_PANEL_WIDTH: f32 = 154.0;
+const CRAFTING_PANEL_HEIGHT: f32 = 215.0;
+const CRAFTING_PANEL_GAP: f32 = 6.0;
+
+#[derive(Clone, Copy)]
+struct CraftingPanel {
+    container: [f32; 4],
+    rect: [f32; 4],
 }
 
-fn crafting_panel_rect([stock_x, stock_y, _, stock_height]: [f32; 4]) -> [f32; 4] {
-    [
-        stock_x - 160.0,
-        (stock_y + (stock_height - 215.0) / 2.0).floor().max(0.0),
-        154.0,
-        215.0,
-    ]
+fn crafting_panel_rect(container: [f32; 4], viewport: [f32; 2]) -> Option<CraftingPanel> {
+    let [x, y, width, height] = container;
+    let [screen_width, screen_height] = viewport;
+    let panel_x = x + width + CRAFTING_PANEL_GAP;
+    if panel_x + CRAFTING_PANEL_WIDTH + 1.0 > screen_width
+        || screen_height < CRAFTING_PANEL_HEIGHT + 2.0
+    {
+        return None;
+    }
+    let panel_y = (y + (height - CRAFTING_PANEL_HEIGHT) / 2.0)
+        .floor()
+        .clamp(1.0, screen_height - CRAFTING_PANEL_HEIGHT - 1.0);
+    Some(CraftingPanel {
+        container,
+        rect: [
+            panel_x,
+            panel_y,
+            CRAFTING_PANEL_WIDTH,
+            CRAFTING_PANEL_HEIGHT,
+        ],
+    })
 }
 
 fn crafting_tab_rect(panel: [f32; 4], index: usize) -> [f32; 4] {
@@ -993,24 +1022,23 @@ fn draw_crafting_menu(
     scroll: usize,
     status: usize,
     category: usize,
+    panel: Option<CraftingPanel>,
 ) {
-    let recipes = host.recipes_of_type("minecraft:crafting");
-    let visible: Vec<_> = recipes
-        .iter()
-        .filter(|recipe| crafting_category_matches(recipe, category))
-        .collect();
-    let [_, height] = event.draw.size();
-    let stock_left = event.screen.rect[0];
-    if !crafting_browser_fits(stock_left) {
+    let Some(CraftingPanel { rect: panel, .. }) = panel else {
+        let [_, height] = event.draw.size();
         event.draw.text(
-            "Recipe browser needs a smaller GUI scale",
+            "Recipe browser needs more screen space",
             [8.0, height - 18.0],
             0xFFFF_FFFF,
             true,
         );
         return;
-    }
-    let panel = crafting_panel_rect(event.screen.rect);
+    };
+    let recipes = host.recipes_of_type("minecraft:crafting");
+    let visible: Vec<_> = recipes
+        .iter()
+        .filter(|recipe| crafting_category_matches(recipe, category))
+        .collect();
     let _ = host.apply_screen_blur();
     play_menu::bevel(event.draw, panel, false);
     event
@@ -2006,9 +2034,18 @@ impl Hooks for LegacyHorizon {
         draw_dimension_loading(host, event);
     }
 
+    fn screen_room(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenRoomEvent<'_>) {
+        if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
+            event.right = event
+                .right
+                .max(CRAFTING_PANEL_WIDTH + CRAFTING_PANEL_GAP + 2.0);
+        }
+    }
+
     fn screen_closing(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenClosingEvent<'_>) {
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
             self.crafting_request.lock().unwrap().take();
+            self.crafting_panel.lock().unwrap().take();
             self.crafting_status.store(0, Ordering::Relaxed);
         }
     }
@@ -2074,6 +2111,8 @@ impl Hooks for LegacyHorizon {
             self.pause.draw(host, event);
         } else if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting")
         {
+            let panel = crafting_panel_rect(event.screen.rect, event.draw.size());
+            *self.crafting_panel.lock().unwrap() = panel;
             draw_crafting_menu(
                 host,
                 event,
@@ -2081,6 +2120,7 @@ impl Hooks for LegacyHorizon {
                 self.crafting_scroll.load(Ordering::Relaxed),
                 self.crafting_status.load(Ordering::Relaxed),
                 self.crafting_category.load(Ordering::Relaxed),
+                panel,
             );
         }
     }
@@ -2097,9 +2137,9 @@ impl Hooks for LegacyHorizon {
             return Flow::Continue;
         }
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
-            if !crafting_browser_fits(event.screen.rect[0]) {
+            let Some(panel) = self.visible_crafting_panel(event.screen.rect) else {
                 return Flow::Continue;
-            }
+            };
             let recipes = host.recipes_of_type("minecraft:crafting");
             let category = self.crafting_category.load(Ordering::Relaxed);
             let visible: Vec<_> = recipes
@@ -2107,7 +2147,6 @@ impl Hooks for LegacyHorizon {
                 .filter(|recipe| crafting_category_matches(recipe, category))
                 .collect();
             let count = visible.len();
-            let panel = crafting_panel_rect(event.screen.rect);
             let start = self
                 .crafting_scroll
                 .load(Ordering::Relaxed)
@@ -2249,13 +2288,16 @@ impl Hooks for LegacyHorizon {
         host: &dyn ClientHost,
         event: &mut ScreenMouseScrolledPreEvent<'_>,
     ) -> Flow {
-        if event.screen.id == "inventory" && !crafting_browser_fits(event.screen.rect[0]) {
-            return Flow::Continue;
-        }
         if event.scroll[1] == 0.0 {
             return Flow::Continue;
         }
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
+            if !self
+                .visible_crafting_panel(event.screen.rect)
+                .is_some_and(|rect| contains(rect, event.screen.mouse))
+            {
+                return Flow::Continue;
+            }
             let count = host
                 .recipes_of_type("minecraft:crafting")
                 .iter()
@@ -2321,13 +2363,13 @@ impl Hooks for LegacyHorizon {
         if event.screen.id == pause_menu::SCREEN {
             return self.pause.key_pressed(host, event);
         }
-        if event.screen.id == "inventory" && !crafting_browser_fits(event.screen.rect[0]) {
-            return Flow::Continue;
-        }
         if event.repeat {
             return Flow::Continue;
         }
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
+            if self.visible_crafting_panel(event.screen.rect).is_none() {
+                return Flow::Continue;
+            }
             let recipes = host.recipes_of_type("minecraft:crafting");
             let category = self.crafting_category.load(Ordering::Relaxed);
             let visible: Vec<_> = recipes
@@ -2576,8 +2618,15 @@ mod tests {
 
     #[test]
     fn options_panels_and_crafting_buttons_use_legacy_spacing() {
-        assert!(!crafting_browser_fits(125.0));
-        assert!(crafting_browser_fits(168.0));
+        // 427 GUI pixels at the default automatic scale. Horizon shifts
+        // the table from x=125 to x=44 after reserving the browser's room.
+        let table = [44.0, 37.0, 176.0, 166.0];
+        assert_eq!(
+            crafting_panel_rect(table, [427.0, 240.0]).unwrap().rect,
+            [226.0, 12.0, 154.0, 215.0],
+        );
+        assert!(crafting_panel_rect([72.0, 37.0, 176.0, 166.0], [320.0, 240.0]).is_none());
+        assert!(crafting_panel_rect(table, [427.0, 200.0]).is_none());
         assert_eq!(
             option_panel_rect([512.0, 320.0]),
             [131.0, 72.0, 250.0, 215.0]

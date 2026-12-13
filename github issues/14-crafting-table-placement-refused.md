@@ -88,3 +88,18 @@ recipes still fill the preview in order. Preview rendering does not change
 the stock crafting table's slot positions or its placement rules.
 
 🤖 Agent: GPT-6.2-Sol via Codex wrote the shaped preview and its regression tests.
+
+### Screen-space reservation test
+
+The recipe browser now asks the existing `screen_room` hook for space beside
+a crafting table. Input uses the bounds of the panel that was drawn.
+Scrolling outside that panel remains available to the stock screen.
+
+Both SDK suites passed 38 tests. The stock native package built and ran as
+`native-f037744-cfaa63d5f3b1`. At 427×240 GUI pixels, Horizon MCP confirmed
+that the browser fits next to the table and that clicking the second recipe
+selects Acacia Slab. The personal inventory retained its four crafting slots
+and stock position. The screenshot is `gui-crafting-room.png`. This tested
+the layout and selection, not a successful ingredient transfer.
+
+🤖 Agent: GPT-6.2-Sol via Codex wrote the browser and packaging fixes and ran the tests.

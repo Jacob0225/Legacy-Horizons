@@ -1,5 +1,5 @@
 //! Map the engine's compact ingredient list onto the visible crafting grid.
-use serde_json::Value;
+use mod_api::serde_json::Value;
 
 pub fn cells(recipe: &Value, ingredients: usize) -> [Option<usize>; 9] {
     let compact = || std::array::from_fn(|index| (index < ingredients).then_some(index));
@@ -43,7 +43,7 @@ pub fn cells(recipe: &Value, ingredients: usize) -> [Option<usize>; 9] {
 #[cfg(test)]
 mod tests {
     use super::cells;
-    use serde_json::json;
+    use mod_api::serde_json::json;
 
     #[test]
     fn furnace_preview_retains_the_empty_center() {

@@ -6,10 +6,11 @@ Legacy Horizons pause menu. It queues Horizon's built-in Options page using
 uses Horizon's normal return to pause. The preference and return path belong
 to Horizon, so this needs no extra native function replacement.
 
-This is an opt-in source build profile. With the matching SDK from
-[Horizon fork PR #1](https://github.com/Jacob0225/horizon/pull/1) at
-`.horizon/sdk/api`, run `cargo test --features fork-pause-options`. The
-default build remains compatible with the original pinned SDK.
+These are opt-in source test profiles. Run `scripts/test-fork-sdk.sh /path/to/horizon-fork`
+from the mod checkout. The script enables the two test features in a temporary
+checkout, using the committed mod sources and the current fork SDK. The normal
+manifest omits the feature declarations because the launcher rejects them.
+The default build remains compatible with the original pinned SDK.
 
 The active page uses Horizon's settings interface. The Legacy pause screen's
 other missing destinations and exact Legacy settings appearance are separate
