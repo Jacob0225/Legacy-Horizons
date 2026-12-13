@@ -5,9 +5,10 @@
 Pinned to the 2026-12-06 Nightly SDK (`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`);
 the Nov 21 pin can no longer be resolved by launcher 0.2.109. HUD mixins target
 `Game::hud_layers_into` (16 `gui_layer` calls) with `&*batch` parameter
-bindings. 49 standalone tests pass on the stock Dec 6 SDK (40 prior + 9
+bindings. 50 standalone tests pass on the stock Dec 6 SDK (40 prior + 10
 container-layout tests). Container slot layouts (chest family, furnaces,
-brewing, workstations, beacon, merchant, crafter, personal inventory) are
+brewing, workstations, beacon, merchant, crafter, personal inventory, and
+mount inventories via `horizon:mount<n>`) are
 implemented behind the fork-only `fork-screen-slots` feature using
 `set_screen_slot`; stock builds keep vanilla layouts. Panels, titles and
 labels for those screens are still vanilla, and live in-game verification of

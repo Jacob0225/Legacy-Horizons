@@ -1,5 +1,15 @@
 # Gameplay port status — 2026-11-20
 
+## Container slot layouts (Dec 2026, fork)
+
+Slot places for the chest family, furnaces, brewing stand, workstations,
+beacon, merchant, crafter, personal inventory and mount inventories follow
+Legacy4J's 21px grids on the fork build (`set_screen_slot`, upstream issue
+#18397 / PR #19502; see `src/containers.rs`). The crafter result was
+reachable only after a fork mapping fix (menu 45 → game slot 309). Panels,
+titles and labels remain vanilla pending an API-01 pixel-panel pass, and
+live verification awaits an MCP-capable host; stock builds are unchanged.
+
 ## Game Options reference pass (2026-11-25)
 
 Compared `Reference-Images/settings/game-options-fd4b123910a6b1ab.png`
