@@ -103,3 +103,21 @@ and stock position. The screenshot is `gui-crafting-room.png`. This tested
 the layout and selection, not a successful ingredient transfer.
 
 🤖 Agent: GPT-6.2-Sol via Codex wrote the browser and packaging fixes and ran the tests.
+
+### Left-side layout on the development fork
+
+With the fork title feature enabled, the browser now reserves space on the
+left using Horizon's new `screen_room_left` hook. This shifts the entire
+crafting table through the same layout code used for slot rendering and
+input. The mod skips its panel if the built-in recipe book or another
+reported exclusion already occupies the space. The stock SDK continues to
+place the browser on the right.
+
+This step moves the table as a unit. The stock internal slot arrangement
+still needs separate work under report 07.
+
+🤖 Agent: GPT-6.2-Sol via Codex wrote the engine hook and the mod integration.
+
+All 38 mod tests passed against each SDK. Horizon passed the client compile
+check and all three isolated reservation geometry tests. Live launcher
+verification of the left-side fork layout remains pending.

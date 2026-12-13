@@ -986,8 +986,13 @@ struct CraftingPanel {
 fn crafting_panel_rect(container: [f32; 4], viewport: [f32; 2]) -> Option<CraftingPanel> {
     let [x, y, width, height] = container;
     let [screen_width, screen_height] = viewport;
-    let panel_x = x + width + CRAFTING_PANEL_GAP;
-    if panel_x + CRAFTING_PANEL_WIDTH + 1.0 > screen_width
+    let panel_x = if cfg!(feature = "fork-title-api") {
+        x - CRAFTING_PANEL_WIDTH - CRAFTING_PANEL_GAP
+    } else {
+        x + width + CRAFTING_PANEL_GAP
+    };
+    if panel_x < 1.0
+        || panel_x + CRAFTING_PANEL_WIDTH + 1.0 > screen_width
         || screen_height < CRAFTING_PANEL_HEIGHT + 2.0
     {
         return None;
@@ -2034,6 +2039,16 @@ impl Hooks for LegacyHorizon {
         draw_dimension_loading(host, event);
     }
 
+    #[cfg(feature = "fork-title-api")]
+    fn screen_room_left(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenRoomLeftEvent<'_>) {
+        if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
+            event.left = event
+                .left
+                .max(CRAFTING_PANEL_WIDTH + CRAFTING_PANEL_GAP + 2.0);
+        }
+    }
+
+    #[cfg(not(feature = "fork-title-api"))]
     fn screen_room(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenRoomEvent<'_>) {
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
             event.right = event
@@ -2112,6 +2127,14 @@ impl Hooks for LegacyHorizon {
         } else if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting")
         {
             let panel = crafting_panel_rect(event.screen.rect, event.draw.size());
+            #[cfg(feature = "fork-title-api")]
+            let panel = panel.filter(|panel| {
+                let [x, y, w, h] = panel.rect;
+                !host
+                    .screen_exclusion()
+                    .into_iter()
+                    .any(|[a, b, c, d]| x < a + c && x + w > a && y < b + d && y + h > b)
+            });
             *self.crafting_panel.lock().unwrap() = panel;
             draw_crafting_menu(
                 host,
@@ -2618,12 +2641,16 @@ mod tests {
 
     #[test]
     fn options_panels_and_crafting_buttons_use_legacy_spacing() {
-        // 427 GUI pixels at the default automatic scale. Horizon shifts
-        // the table from x=125 to x=44 after reserving the browser's room.
-        let table = [44.0, 37.0, 176.0, 166.0];
+        // 427 GUI pixels at the default automatic scale. The 162-pixel
+        // reservation moves the table 81 pixels toward the opposite side.
+        let (table, expected) = if cfg!(feature = "fork-title-api") {
+            ([206.0, 37.0, 176.0, 166.0], [46.0, 12.0, 154.0, 215.0])
+        } else {
+            ([44.0, 37.0, 176.0, 166.0], [226.0, 12.0, 154.0, 215.0])
+        };
         assert_eq!(
             crafting_panel_rect(table, [427.0, 240.0]).unwrap().rect,
-            [226.0, 12.0, 154.0, 215.0],
+            expected
         );
         assert!(crafting_panel_rect([72.0, 37.0, 176.0, 166.0], [320.0, 240.0]).is_none());
         assert!(crafting_panel_rect(table, [427.0, 200.0]).is_none());
