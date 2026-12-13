@@ -32,6 +32,7 @@ mod play_menu;
 #[cfg(test)]
 #[allow(dead_code)]
 mod potion_math;
+mod recipe_preview;
 
 static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
 
@@ -1104,10 +1105,15 @@ fn draw_crafting_menu(
         [panel[0] + 8.0, panel[1] + 115.0, panel[2] - 16.0, 91.0],
         0xFFB0_B0B0,
     );
-    for (index, ingredient) in recipe.ingredients.iter().take(9).enumerate() {
+    let cells = recipe_preview::cells(&recipe.json, recipe.ingredients.len());
+    for (index, ingredient_index) in cells.into_iter().enumerate() {
         let x = panel[0] + 17.0 + (index % 3) as f32 * 24.0;
         let y = panel[1] + 124.0 + (index / 3) as f32 * 24.0;
         event.draw.fill([x, y, 20.0, 20.0], 0xFF45_4545);
+        let Some(ingredient) = ingredient_index.and_then(|index| recipe.ingredients.get(index))
+        else {
+            continue;
+        };
         if let Some(id) = ingredient.order.first() {
             if let Ok(identifier) = Identifier::parse(id) {
                 if let Some(item) = host.item_key(&identifier) {

@@ -78,3 +78,13 @@ server-opened crafting table and its recipe book. A live test that places
 ingredients from the Legacy browser is still pending.
 
 🤖 Agent: GPT-6.2-Sol via Codex wrote the browser changes and ran the checks.
+
+### Crafting preview on refreshed upstream
+
+The recipe browser uses the engine's compact ingredient list and the recipe
+pattern to show the actual occupied cells. Shaped previews preserve holes
+and trim empty outer padding consistently with Horizon's parser. Shapeless
+recipes still fill the preview in order. Preview rendering does not change
+the stock crafting table's slot positions or its placement rules.
+
+🤖 Agent: GPT-6.2-Sol via Codex wrote the shaped preview and its regression tests.
