@@ -7,7 +7,7 @@
 //! Horizon bakes each HUD layer into vertices, and a pose a mod pushes in
 //! `gui_layer_pre` doesn't reach them. The patch tool can't reach into the
 //! layers' closures either, so the `legacy_hud_*` mixins in `horizon-mod.toml`
-//! sit around those calls in `Game::hud_layers`: [`begin`] notes where the
+//! sit around those calls in `Game::hud_layers_into`: [`begin`] notes where the
 //! batch stood, and afterwards what the call drew is moved through [`point`]
 //! (or [`effect_point`]) and faded by [`alpha`]. The selected item name and the
 //! action bar keep their size, as Legacy4J leaves them unscaled, and only rise

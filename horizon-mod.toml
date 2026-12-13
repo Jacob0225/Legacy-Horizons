@@ -9,7 +9,7 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-horizon = "f037744a79f9982c47876f49c5a3067279f88706"
+horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
 [[native.mixin]]
@@ -23,6 +23,7 @@ bindings = [{ name = "game", ty = "&mut Game<'_>", value = "self" }, { name = "e
 id = "console_controller_movement"
 target = "horizon_client::game::pad::Game<'_>::pad_move"
 kind = "OVERWRITE"
+fingerprint = "6191663ed950a81cd7f8605386d6ca38bdc10b95da3db3d566d03b3fc879cf04"
 helper = "src/mixins/controller_move.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
 
@@ -30,6 +31,7 @@ bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
 id = "console_controller_input"
 target = "horizon_client_input::input::modify_input"
 kind = "OVERWRITE"
+fingerprint = "d3d64a4cc5fe2a926eb76e5ece10845b4bd376d11ac3024d23f0453becc817cc"
 helper = "src/mixins/controller_input.rs"
 bindings = [{ name = "input", ty = "[f32; 2]", value = "input" }, { name = "item_use", ty = "Option<f32>", value = "item_use" }, { name = "sneaking", ty = "Option<f32>", value = "sneaking" }]
 
@@ -37,6 +39,7 @@ bindings = [{ name = "input", ty = "[f32; 2]", value = "input" }, { name = "item
 id = "console_controller_camera"
 target = "horizon_client::game::pad::Game<'_>::pad_look"
 kind = "OVERWRITE"
+fingerprint = "17e5e056586970e7c5e260a4f1791b9ca26da26282fd3291ff760550111e7f17"
 helper = "src/mixins/controller_look.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "self" }, { name = "seconds", ty = "f32", value = "seconds" }]
 
@@ -58,147 +61,147 @@ bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "but
 
 [[native.mixin]]
 id = "legacy_hud_hotbar_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 1
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_hotbar_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "Option<()>"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 1
 helper = "src/mixins/hud_end.rs"
-bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_health_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 4
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_health_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "Option<()>"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 4
 helper = "src/mixins/hud_end.rs"
-bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_experience_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 5
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_experience_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "Option<()>"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 5
 helper = "src/mixins/hud_end.rs"
-bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_item_name_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.gui_layer"
-require = 15
-ordinal = 6
+require = 16
+ordinal = 7
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_item_name_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "Option<()>"
 selector = "self.gui_layer"
-require = 15
-ordinal = 6
+require = 16
+ordinal = 7
 helper = "src/mixins/hud_lift.rs"
-bindings = [{ name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_action_bar_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.gui_layer"
-require = 15
-ordinal = 8
+require = 16
+ordinal = 9
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_action_bar_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "Option<()>"
 selector = "self.gui_layer"
-require = 15
-ordinal = 8
+require = 16
+ordinal = 9
 helper = "src/mixins/hud_lift.rs"
-bindings = [{ name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_effects_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 2
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_effects_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "Option<()>"
 selector = "self.gui_layer"
-require = 15
+require = 16
 ordinal = 2
 helper = "src/mixins/hud_effects.rs"
-bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_mount_begin"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "BEFORE_CALL"
 selector = "self.draw_mount_hud"
 require = 1
 ordinal = 0
 helper = "src/mixins/hud_begin.rs"
-bindings = [{ name = "batch", ty = "&HudBatch", value = "$local_ref:batch:0" }]
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
 
 [[native.mixin]]
 id = "legacy_hud_mount_end"
-target = "horizon_client::game::Game<'_>::hud_layers"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
 kind = "AFTER_CALL"
 result = "i32"
 selector = "self.draw_mount_hud"
 require = 1
 ordinal = 0
 helper = "src/mixins/hud_end.rs"
-bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "$local_mut:batch:0" }]
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
