@@ -1,6 +1,7 @@
-//! Supported natural-spawn portion of Legacy4J's ConsoleMobCaps.
-//! Opt-in separately: this does not claim the missing breeding/manual/despawn policy.
-use mod_api::{BoolGameRuleKey, Host, LevelRef, MobCategory, SpawnReason};
+//! Supported natural-spawn and breeding portions of Legacy4J's
+//! ConsoleMobCaps. Opt-in separately: this does not claim the missing
+//! manual-place/despawn policy.
+use mod_api::{BoolGameRuleKey, Host, LevelRef, MobCategory, SpawnReason, Text};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -29,6 +30,35 @@ enum Bucket {
 }
 
 impl Bucket {
+    /// Console limits are (natural, breeding, manual); only the breeding
+    /// figure is used here (Legacy4J `TrackedMobCap`).
+    fn breeding_limit(self) -> usize {
+        use Bucket::*;
+        match self {
+            Animals => 70,
+            Chickens | Wolves => 16,
+            Mooshrooms => 12,
+            Monsters | Slimes | Guardians | Ambient | Water | Squids | Phantoms | Villagers
+            | SnowGolems | IronGolems | Withers | ArmorStands | Crystals => usize::MAX,
+            Dolphins => 20,
+            Boats | Hanging => 0,
+        }
+    }
+
+    /// Legacy4J breeding failure message for this bucket, or `None` where
+    /// `ConsoleMobCaps.breedingFailure` has no branch (other buckets never
+    /// refuse love-mode entry this way).
+    fn breeding_refusal(self) -> Option<&'static str> {
+        use Bucket::*;
+        Some(match self {
+            Animals => "legacy.message.mobcap.max_general_animals_bred",
+            Chickens => "legacy.message.mobcap.max_chickens_bred",
+            Wolves => "legacy.message.mobcap.max_wolves_bred",
+            Mooshrooms => "legacy.message.mobcap.max_mooshrooms_bred",
+            _ => return None,
+        })
+    }
+
     fn natural_limit(self) -> usize {
         use Bucket::*;
         match self {
@@ -267,6 +297,55 @@ impl Policy {
         }
     }
 
+    /// Legacy4J `AnimalMixin.setInLove` gate: refuse love-mode entry (and
+    /// tell the feeder why) when the animal's breeding bucket is at its
+    /// console breeding limit. The census is the same live recount the
+    /// natural-spawn check uses; a missing animal category fails open,
+    /// matching the natural check's unknown-category handling.
+    pub fn check_love_entry(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        animal: mod_api::EntityRef,
+        level: LevelRef,
+        feeder: Option<mod_api::PlayerRef>,
+        canceled: &mut bool,
+    ) {
+        if !self.enabled(host, level) {
+            return;
+        }
+        let (Some(kind), Some(category)) = (animal.kind(host), animal.classification(host))
+        else {
+            return;
+        };
+        let kind = kind.id(host);
+        let Some(group) = bucket(&kind, category) else {
+            return;
+        };
+        let Some(message) = group.breeding_refusal() else {
+            return;
+        };
+        let Some(entities) = level.all_entities(host) else {
+            return;
+        };
+        let mut census = Census::default();
+        for entity in entities {
+            if let (Some(other_kind), Some(other_category)) =
+                (entity.kind(host), entity.classification(host))
+            {
+                census.add(&other_kind.id(host), other_category);
+            }
+        }
+        // Legacy4J tests the fed type's own bucket against its breeding
+        // limit (chickens/wolves/mooshrooms have their own; every other
+        // animal falls into the general Animals bucket).
+        if census.buckets[group as usize] >= group.breeding_limit() {
+            *canceled = true;
+            if let Some(player) = feeder {
+                let _ = player.tell(host, Text::translate(message, vec![]));
+            }
+        }
+    }
+
     // Never count an attempted join: a later mod can still veto it. Re-read the
     // authoritative list on the next check; reset per tick and across worlds.
     pub fn invalidate(&self, dimension: &str) {
@@ -351,6 +430,85 @@ mod tests {
             "normal"
         ));
     }
+    #[test]
+    fn breeding_limits_and_refusal_messages_match_console_source() {
+        // (natural, breeding) pairs from TrackedMobCap.
+        assert_eq!(
+            (Bucket::Animals.natural_limit(), Bucket::Animals.breeding_limit()),
+            (50, 70)
+        );
+        assert_eq!(
+            (Bucket::Chickens.natural_limit(), Bucket::Chickens.breeding_limit()),
+            (8, 16)
+        );
+        assert_eq!(
+            (Bucket::Wolves.natural_limit(), Bucket::Wolves.breeding_limit()),
+            (8, 16)
+        );
+        assert_eq!(
+            (
+                Bucket::Mooshrooms.natural_limit(),
+                Bucket::Mooshrooms.breeding_limit()
+            ),
+            (2, 12)
+        );
+        assert_eq!(
+            Bucket::Animals.breeding_refusal(),
+            Some("legacy.message.mobcap.max_general_animals_bred")
+        );
+        assert_eq!(
+            Bucket::Chickens.breeding_refusal(),
+            Some("legacy.message.mobcap.max_chickens_bred")
+        );
+        assert_eq!(
+            Bucket::Wolves.breeding_refusal(),
+            Some("legacy.message.mobcap.max_wolves_bred")
+        );
+        assert_eq!(
+            Bucket::Mooshrooms.breeding_refusal(),
+            Some("legacy.message.mobcap.max_mooshrooms_bred")
+        );
+        // Dolphins breed-limit exists in source (20) but breedingFailure has
+        // no dolphin branch, so love entry is never refused for them.
+        assert_eq!(Bucket::Dolphins.breeding_limit(), 20);
+        assert_eq!(Bucket::Dolphins.breeding_refusal(), None);
+        assert_eq!(Bucket::Monsters.breeding_refusal(), None);
+    }
+
+    #[test]
+    fn breeding_bucket_refuses_at_the_breeding_limit_not_the_natural_one() {
+        let mut census = Census::default();
+        for _ in 0..16 {
+            census.add("minecraft:chicken", MobCategory::Creature);
+        }
+        // Natural entry is long refused (8), breeding refuses only at 16.
+        assert!(!census.allows(
+            "minecraft:chicken",
+            MobCategory::Creature,
+            "minecraft:overworld",
+            "normal"
+        ));
+        assert!(
+            census.buckets[Bucket::Chickens as usize]
+                >= Bucket::Chickens.breeding_limit()
+        );
+        // A mooshroom also counts toward Animals; its own bucket is what
+        // breedingFailure tests (12), not the Animals bucket (70).
+        let mut census = Census::default();
+        for _ in 0..12 {
+            census.add("minecraft:mooshroom", MobCategory::Creature);
+        }
+        assert_eq!(census.buckets[Bucket::Animals as usize], 12);
+        assert!(
+            census.buckets[Bucket::Mooshrooms as usize]
+                >= Bucket::Mooshrooms.breeding_limit()
+        );
+        assert!(
+            census.buckets[Bucket::Animals as usize]
+                < Bucket::Animals.breeding_limit()
+        );
+    }
+
     #[test]
     fn dimension_and_special_hostile_limits_match_source() {
         let mut census = Census::default();

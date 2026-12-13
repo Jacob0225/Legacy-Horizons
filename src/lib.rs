@@ -591,10 +591,9 @@ fn draw_dimension_loading(
     host: &dyn ClientHost,
     event: &mut DimensionTransitionScreenDrawEvent<'_>,
 ) {
-    #[cfg(feature = "fork-title-api")]
-    let cause = event.cause(host);
-    #[cfg(feature = "fork-title-api")]
-    let header = match cause {
+    // Stock Dec 6 SDK: the cause read is public in the pinned API, so no
+    // fork gate is needed here.
+    let header = match event.cause(host) {
         Some(mod_api::DimensionTransitionCause::DeathRespawn) => {
             translated_label(host, "legacy.menu.respawning", "Respawning")
         }
@@ -606,8 +605,6 @@ fn draw_dimension_loading(
         }
         _ => transition_header(host, event.screen, event.reason),
     };
-    #[cfg(not(feature = "fork-title-api"))]
-    let header = transition_header(host, event.screen, event.reason);
     if header.is_empty() {
         return;
     }
@@ -2365,6 +2362,26 @@ impl Hooks for LegacyHorizon {
         event: &mut mod_api::MobSpawnPositionCheckEvent<'_>,
     ) {
         self.mobcaps.check(host, event);
+    }
+
+    fn entity_enter_love_mode_pre(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::EntityEnterLoveModePreEvent,
+    ) -> Flow {
+        let mut canceled = false;
+        self.mobcaps.check_love_entry(
+            host,
+            event.animal,
+            event.level,
+            event.feeder,
+            &mut canceled,
+        );
+        if canceled {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
 
     fn entity_join_level(
