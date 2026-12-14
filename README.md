@@ -82,8 +82,11 @@ work. This project has not reached full GUI or gameplay parity.
   Settings, Store, Change Skin, Credits and Exit-confirmation menu hierarchy.
 - Play Game now uses Legacy4J's 300-pixel-wide panel, recessed list area and
   joined Load/Create/Join tabs, with pointer and keyboard tab navigation.
-  Its world list and row actions still require upstream title-state APIs;
-  Create/Join rows are disabled scaffolding.
+  Its destination button routes through the stock Dec 6 `request_title`
+  surface: Singleplayer opens Horizon's world list, Create opens world
+  creation, and Join opens the server list. The mod's own world rows have
+  not replaced Horizon's built-in screens (still title state); routes are
+  unit-tested, live check pending.
 - Implements the title-side Mouse Settings, Key Binds, Controller, Game
   Options, Audio, Graphics, User Interface, Reset Settings and store-category
   pages, including their scrolling and parent navigation.
@@ -141,8 +144,9 @@ work. This project has not reached full GUI or gameplay parity.
   names, accelerated scrolling and looping. The original background and fade
   sprites are attempted; issue 1 still prevents their display in the pinned
   nightly, so its black fallback is not artwork parity.
-- Targets the Nov 21 Horizon nightly at `f037744` (moved from `8f83e5c`,
-  `5ef7734` and `0b14f8a`; see GAMEPLAY-STATUS.md) and its matching horizon-mixins revision.
+- Targets the Dec 6, 2026 Horizon nightly at `11cd4438` (moved from the
+  Nov 21 pin `f037744`, which the launcher can no longer resolve; see
+  GAMEPLAY-STATUS.md) and its matching horizon-mixins revision.
 
 Menu destinations that require Horizon-owned behavior remain safely inert.
 Clicks are consumed so an invisible stock button cannot run the wrong action.
@@ -230,9 +234,9 @@ the owner's table-only crafting scope while working through this list.
 - [!] Legacy button textures — Bundled texture lookup: API 01.
 - [ ] Legacy menu animations
 - [~] Legacy selection highlights — Native hover/focus works; exact Legacy highlight artwork is pending.
-- [~] Play Game menu — Load/Create/Join panel and navigation; world/server actions remain incomplete.
-- [!] Singleplayer world selection — Title-state/action surfaces: APIs 02–03.
-- [~] Multiplayer menu — Join tab scaffolding; connection/server flows are unfinished.
+- [~] Play Game menu — Panel, tabs and destination button route through the stock Dec 6 `request_title` surface; mod-owned world rows are not yet built (API 02 still title-refusing). Live check pending.
+- [!] Singleplayer world selection — The built-in world list is reachable via `request_title`; the mod's own list still needs title-state surfaces (APIs 02–03).
+- [~] Multiplayer menu — Join tab's destination button opens Horizon's built-in server list via `request_title`; mod-owned server flows remain unfinished. Live check pending.
 - [~] Settings menu — Game Options reference panel/checkbox geometry and saved toggles; Languages/Mods native destinations work. Other layouts/settings remain unfinished.
 - [~] Help & Options menu — Navigation works; skin and other destinations remain partial.
 - [x] How To Play menu — 43-entry index and article reader exercised in Horizon MCP; clear background.

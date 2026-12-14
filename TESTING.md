@@ -14,7 +14,13 @@ implemented behind the fork-only `fork-screen-slots` feature using
 labels for those screens are still vanilla, and live in-game verification of
 the fork layouts awaits an MCP-capable host. Book/sign editor redraws and
 the exit-book confirmation are implemented against the stock Dec 6 hooks;
-live editor checks are likewise pending. The fork test script
+live editor checks are likewise pending. The Dec 6 SDK's stock
+`request_title`, title splash, graceful quit and closing-save drawing
+surfaces are now compiled ungated (Play Game destination button routes
+to Horizon's built-in world/create/server screens); the
+`GuiPlayerProfile` preview stays behind `fork-title-api` and the
+crafting-table slot hook behind `fork-crafting-slots`. Routes are
+unit-tested only; live checks pending. The fork test script
 (`scripts/test-fork-sdk.sh ../horizon-legacy-fork`) exercises the committed
 tree against the fork SDK.
 

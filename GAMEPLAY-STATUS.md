@@ -1,4 +1,21 @@
-# Gameplay port status — 2026-11-20
+# Gameplay port status — 2026-12-13
+
+## Stock title/save surfaces ungated (Dec 2026)
+
+The Dec 6 SDK now ships `request_title`, `title_splash`,
+`request_client_quit`, the `closing_save_screen_draw` hook,
+`screen_exclusion` and `current_screen` — previously fork-gated — so
+those surfaces compile in stock builds: the Play Game destination
+button now routes Singleplayer/Create/Multiplayer through
+`request_title` (Horizon's built-in world list, world creation and
+server list; the mod's own world rows still await report 02), the
+title splash is drawn on stock, Exit Game uses the stock graceful
+quit, and the world-save progress screen is redrawn on stock. The
+`fork-title-api` feature now covers only the `GuiPlayerProfile` skin
+preview; the crafting-table slots hook and left-room reservation
+moved to a new `fork-crafting-slots` feature (stock falls back to the
+right-side `screen_room` reservation). Stock and fork-feature suites
+pass 66/66; live checks pending (needs MCP host).
 
 ## Book and sign editors (Dec 2026)
 
