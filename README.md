@@ -158,7 +158,10 @@ The exact public-API boundaries are documented as ready-to-post reports in
 7. replacement vanilla container slot layouts/hitboxes;
 8. validated vanilla client-option writes;
 9. controller navigation/activation for mod-drawn screens;
-10. book and sign overlay render/input hooks;
+10. book and sign overlay render/input hooks (Dec 6 SDK now exposes them;
+    the replacement redraws rebuilt editors at stock hitboxes and ports the
+    exit-book confirmation — Legacy panel framing still needs an editor-action
+    API; live checks pending);
 11. closing world-save screen drawing;
 12. distinguishing respawn from login/other dimension transitions.
 13. reading Horizon's active, resource-pack-aware title splash from a
@@ -329,6 +332,8 @@ the owner's table-only crafting scope while working through this list.
 - [~] Dropper interface — legacy centred 3x3 grid on the fork build; panel/title/labels still vanilla; live check pending.
 - [~] Villager trading interface — legacy slot places on the fork build; panel/trade list still vanilla; live check pending.
 - [~] Horse inventory interface — legacy slot grid on the fork build (set_screen_slot, mount menus); panel/entity/labels still vanilla; live check pending.
+- [~] Book reading/writing interface — all five overlays redrawn at stock hitboxes from the editor snapshot; exit-book Escape confirmation ported. Legacy 146-wide panel framing needs an editor-action API; BookView styling flattened; live checks pending.
+- [~] Sign editing interface — redrawn at stock hitboxes with caret/selection; wood/glow/dye not observable in the snapshot; live check pending.
 
 ### 7. Controller Support
 

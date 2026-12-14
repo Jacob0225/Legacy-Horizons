@@ -1,5 +1,24 @@
 # Gameplay port status — 2026-11-20
 
+## Book and sign editors (Dec 2026)
+
+The five book/sign editor overlays (`book_view`, `book_edit`, `book_sign`,
+`sign_edit`, `hanging_sign_edit`) are replaced: their stock drawing is
+cancelled in `screen_render_pre` and redrawn in `screen_render_post` from
+the `editor_overlay()` snapshot at the engine's own hitboxes (book page
+buttons y=159, book action buttons y=196, sign Done button), so stock
+clicks and keys keep working exactly where they did. Legacy4J's
+exit-book confirmation is ported: watched pages' first-seen text is
+latched dirty once changed, Escape on a dirty book-edit shows the
+Cancel/OK panel instead of discarding, typed characters are dropped
+while it is up, and OK discards through the queued `close_screen()`
+Escape path. Honest gaps: Horizon's snapshot offers no way to invoke
+stock editor actions (page turns, Sign/Done saves, sign-line moves), so
+Legacy4J's 146-wide panel framing needs a fork editor-action API; sign
+wood/glow/dye are not in the snapshot; BookView styled text is flattened
+(colors and click/hover events lost). Stock and fork-feature suites pass
+66/66 (six new `book_sign` tests). Live editor checks pending.
+
 ## Transition cause and breeding caps (Dec 2026)
 
 Two stock Dec 6 surfaces closed gaps that previously needed fork work or
