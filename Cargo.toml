@@ -12,7 +12,7 @@ path = "src/lib.rs"
 [lints.rust]
 # Fork source tests declare these features only in a temporary checkout.
 # The launcher rejects feature declarations in the distributable manifest.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("fork-pause-options", "fork-screen-slots", "fork-title-api"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("fork-crafting-slots", "fork-pause-options", "fork-screen-slots", "fork-title-api"))'] }
 
 [dependencies]
 # `cargo horizon-mod` fetches the SDK selected by horizon-mod.toml here. The

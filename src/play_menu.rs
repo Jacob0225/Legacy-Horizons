@@ -31,13 +31,11 @@ pub(super) fn bevel(draw: &mut dyn DrawContext, rect: [f32; 4], recessed: bool) 
     draw.fill([x + w - 2.0, y, 2.0, h], dark);
 }
 
-#[cfg(feature = "fork-title-api")]
 pub(super) fn destination_rect(size: [f32; 2]) -> [f32; 4] {
     let [x, y, width, _] = panel_rect(size);
     [x + 13.0, y + 13.0, width - 26.0, 30.0]
 }
 
-#[cfg(feature = "fork-title-api")]
 pub(super) fn destination(tab: usize) -> mod_api::TitleRequest {
     match tab {
         1 => mod_api::TitleRequest::CreateWorld,
@@ -86,81 +84,17 @@ pub(super) fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>,
         panel[3] - 18.0,
     ];
     bevel(event.draw, recess, true);
-    #[cfg(feature = "fork-title-api")]
-    {
-        let (key, fallback) = match selected {
-            1 => ("selectWorld.create", "Create New World"),
-            2 => ("menu.multiplayer", "Multiplayer"),
-            _ => ("menu.singleplayer", "Singleplayer"),
-        };
-        let rect = destination_rect(size);
-        let label = translated_label(host, key, fallback);
-        let highlighted = contains(rect, event.screen.mouse);
-        let _ = event
-            .draw
-            .widget_button(rect, &Text::literal(label), true, highlighted);
-    }
-
-    #[cfg(not(feature = "fork-title-api"))]
-    draw_placeholders(host, event, selected, recess);
-}
-
-#[cfg(not(feature = "fork-title-api"))]
-fn draw_placeholders(
-    host: &dyn ClientHost,
-    event: &mut ScreenRenderPostEvent<'_>,
-    selected: usize,
-    recess: [f32; 4],
-) {
-    let rows: &[(&str, &str, &str)] = match selected {
-        1 => &[
-            (
-                "selectWorld.create",
-                "Create New World",
-                "minecraft:grass_block",
-            ),
-            (
-                "legacy.menu.play_tutorial",
-                "Play Tutorial",
-                "minecraft:crafting_table",
-            ),
-        ],
-        2 => &[
-            ("legacy.menu.add_server", "Add Server", "minecraft:dirt"),
-            ("", "Friends", "minecraft:player_head"),
-        ],
-        _ => &[],
+    let (key, fallback) = match selected {
+        1 => ("selectWorld.create", "Create New World"),
+        2 => ("menu.multiplayer", "Multiplayer"),
+        _ => ("menu.singleplayer", "Singleplayer"),
     };
-    for (row, (key, fallback, icon)) in rows.iter().enumerate() {
-        let rect = [
-            recess[0] + 4.0,
-            recess[1] + 4.0 + row as f32 * 30.0,
-            recess[2] - 8.0,
-            30.0,
-        ];
-        // Rows require title actions from upstream issue 3. Keep them disabled
-        // until they can operate on Horizon's real world/server state.
-        let _ = event
-            .draw
-            .widget_button(rect, &Text::literal(""), false, false);
-        if let Ok(id) = Identifier::parse(icon) {
-            if let Some(item) = host.item_key(&id) {
-                let _ = event.draw.item(item, [rect[0] + 5.0, rect[1] + 5.0], 20.0);
-            }
-        }
-        let label = translated_label(host, key, fallback);
-        event
-            .draw
-            .text(&label, [rect[0] + 34.0, rect[1] + 11.0], 0xFFDD_DDDD, true);
-    }
-    if selected == 0 {
-        event.draw.text(
-            "World list API unavailable",
-            [recess[0] + 10.0, recess[1] + 12.0],
-            0xFF48_4848,
-            false,
-        );
-    }
+    let rect = destination_rect(size);
+    let label = translated_label(host, key, fallback);
+    let highlighted = contains(rect, event.screen.mouse);
+    let _ = event
+        .draw
+        .widget_button(rect, &Text::literal(label), true, highlighted);
 }
 
 #[cfg(test)]

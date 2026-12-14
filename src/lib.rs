@@ -423,7 +423,6 @@ pub struct LegacyHorizon {
     crafting_category: AtomicUsize,
     crafting_craftable_only: AtomicBool,
     play_tab: AtomicUsize,
-    #[cfg(feature = "fork-title-api")]
     play_request: AtomicUsize,
     credits_started: AtomicUsize,
     credits_clock: std::sync::Mutex<credits::RollClock>,
@@ -691,13 +690,8 @@ fn draw_dimension_loading(
     );
 }
 
-fn request_exit_game(_host: &dyn ClientHost) {
-    #[cfg(feature = "fork-title-api")]
-    {
-        let _ = _host.request_client_quit();
-    }
-    #[cfg(not(feature = "fork-title-api"))]
-    QUIT_REQUESTED.store(true, Ordering::Relaxed);
+fn request_exit_game(host: &dyn ClientHost) {
+    let _ = host.request_client_quit();
 }
 
 fn draw_title_background(event: &mut ScreenRenderPostEvent<'_>) {
@@ -762,7 +756,6 @@ fn draw_menu(
         );
     } else if title_screen {
         draw_title_background(event);
-        #[cfg(feature = "fork-title-api")]
         if let Some(splash) = host.title_splash() {
             let lines = wrap_text(event, &splash, (size[0] - 24.0).min(300.0));
             let buttons = menu_button_rects::<7>(size);
@@ -1077,7 +1070,7 @@ struct CraftingPanel {
 fn crafting_panel_rect(container: [f32; 4], viewport: [f32; 2]) -> Option<CraftingPanel> {
     let [x, y, width, height] = container;
     let [screen_width, screen_height] = viewport;
-    let panel_x = if cfg!(feature = "fork-title-api") {
+    let panel_x = if cfg!(feature = "fork-crafting-slots") {
         x - CRAFTING_PANEL_WIDTH - CRAFTING_PANEL_GAP
     } else {
         x + width + CRAFTING_PANEL_GAP
@@ -1333,6 +1326,8 @@ fn scroll_list_focus(selected: usize, count: usize, scroll_y: f64) -> usize {
     }
 }
 
+// The SDK pin's `DrawContext` has no player-profile preview (fork-only
+// `GuiPlayerProfile`); the stock build keeps the button-list placeholder.
 #[cfg(feature = "fork-title-api")]
 fn draw_skin_preview(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
     use mod_api::{GuiEntityLook, GuiEntityView, GuiPlayerProfile, GuiPlayerProfileError};
@@ -2549,7 +2544,6 @@ impl Hooks for LegacyHorizon {
             let _ = host.close_screen();
         }
         self.pause.tick(host);
-        #[cfg(feature = "fork-title-api")]
         {
             let request = self.play_request.swap(0, Ordering::Relaxed);
             if request != 0
@@ -2581,7 +2575,6 @@ impl Hooks for LegacyHorizon {
         {
             return;
         }
-        #[cfg(feature = "fork-title-api")]
         if !host
             .current_screen()
             .is_some_and(|screen| screen.menu.as_deref() == Some("minecraft:crafting"))
@@ -2669,7 +2662,6 @@ impl Hooks for LegacyHorizon {
         }
     }
 
-    #[cfg(feature = "fork-title-api")]
     fn closing_save_screen_draw(
         &self,
         host: &dyn ClientHost,
@@ -2706,7 +2698,7 @@ impl Hooks for LegacyHorizon {
         draw_dimension_loading(host, event);
     }
 
-    #[cfg(feature = "fork-title-api")]
+    #[cfg(feature = "fork-crafting-slots")]
     fn crafting_table_slots(
         &self,
         _: &dyn ClientHost,
@@ -2721,7 +2713,7 @@ impl Hooks for LegacyHorizon {
         event.positions[9] = [132.0, 35.0];
     }
 
-    #[cfg(feature = "fork-title-api")]
+    #[cfg(feature = "fork-crafting-slots")]
     fn screen_room_left(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenRoomLeftEvent<'_>) {
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
             event.left = event
@@ -2730,7 +2722,7 @@ impl Hooks for LegacyHorizon {
         }
     }
 
-    #[cfg(not(feature = "fork-title-api"))]
+    #[cfg(not(feature = "fork-crafting-slots"))]
     fn screen_room(&self, _: &dyn ClientHost, event: &mut mod_api::ScreenRoomEvent<'_>) {
         if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting") {
             event.right = event
@@ -2828,7 +2820,6 @@ impl Hooks for LegacyHorizon {
         } else if event.screen.id == "inventory" && event.screen.menu == Some("minecraft:crafting")
         {
             let panel = crafting_panel_rect(event.screen.rect, event.draw.size());
-            #[cfg(feature = "fork-title-api")]
             let panel = panel.filter(|panel| {
                 let [x, y, w, h] = panel.rect;
                 !host
@@ -2942,7 +2933,6 @@ impl Hooks for LegacyHorizon {
                 play_button_sound(host);
                 return Flow::Cancel;
             }
-            #[cfg(feature = "fork-title-api")]
             if contains(play_menu::destination_rect(size), event.screen.mouse) {
                 self.play_request
                     .store(self.play_tab.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
@@ -3224,7 +3214,6 @@ impl Hooks for LegacyHorizon {
                 "key.keyboard.right" | "key.keyboard.right.bracket" | "key.keyboard.tab" => {
                     self.play_tab.store((tab + 1) % 3, Ordering::Relaxed);
                 }
-                #[cfg(feature = "fork-title-api")]
                 "key.keyboard.enter" | "key.keyboard.keypad.enter" => {
                     self.play_request.store(tab + 1, Ordering::Relaxed);
                 }
@@ -3445,7 +3434,7 @@ mod tests {
     fn options_panels_and_crafting_buttons_use_legacy_spacing() {
         // 427 GUI pixels at the default automatic scale. The 162-pixel
         // reservation moves the table 81 pixels toward the opposite side.
-        let (table, expected) = if cfg!(feature = "fork-title-api") {
+        let (table, expected) = if cfg!(feature = "fork-crafting-slots") {
             ([206.0, 37.0, 176.0, 166.0], [46.0, 12.0, 154.0, 215.0])
         } else {
             ([44.0, 37.0, 176.0, 166.0], [226.0, 12.0, 154.0, 215.0])
