@@ -2519,6 +2519,29 @@ impl Hooks for LegacyHorizon {
             Flow::Continue
         }
     }
+    fn render_tooltip_pre(
+        &self,
+        _: &dyn ClientHost,
+        event: &mut mod_api::RenderTooltipPreEvent<'_>,
+    ) -> mod_api::Flow {
+        // Draw the Legacy-style pointer panel for tooltips.
+        // The pointer panel sprite key is "legacy:gui/sprites/tiles/pointer_panel"
+        // (24x24 logical size; the atlas resolves it as a 24x24 sprite).
+        let _ = event.draw.sprite(
+            "legacy:gui/sprites/tiles/pointer_panel",
+            [0.0, 0.0, 24.0, 24.0],
+            [
+                event.place.x as f32,
+                event.place.y as f32,
+                24.0,
+                24.0,
+            ],
+            Some(0xFFFFFFFF),
+        );
+        // Cancel the engine's default tooltip draw so our custom rendering
+        // (pointer panel + any additional elements) is the only thing shown.
+        Flow::Cancel
+    }
     fn render_hand(&self, _: &dyn ClientHost, _: &mut mod_api::RenderHandEvent<'_, '_>) -> Flow {
         if self.interface.display_hand() {
             Flow::Continue
