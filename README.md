@@ -276,7 +276,7 @@ the owner's table-only crafting scope while working through this list.
 - [~] Item name display — Lifted above the larger rows at its stock size; Legacy4J's tooltip lines not ported.
 - [!] Paper doll player preview — GUI player rendering: API 05.
 - [!] Paper doll animations — Depends on the missing GUI player-preview surface, API 05.
-- [ ] Auto-save indicator
+- [~] Auto-save indicator — Legacy save chest (24x24 at top right) plus bouncing arrow replaces the fading "Saving world" text, via a cancellable HEAD mixin on `draw_saving_indicator` probing the stock fade; stock text runs when the Autosave Indicator option is off or no fade is visible. Live check pending.
 - [~] Controller action prompts — Active glyph surface wired in How To Play articles only; in-world action prompts not drawn (API 06). Live check pending.
 - [~] Legacy-style status effects display — Icons at Legacy4J's places and opacity; its panel art can't be drawn (API 01).
 

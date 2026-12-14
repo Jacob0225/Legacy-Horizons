@@ -1,5 +1,26 @@
 # Gameplay port status — 2026-12-13
 
+## Legacy auto-save indicator (Dec 2026)
+
+Legacy4J replaces the vanilla fading "Saving world" text with a save
+chest plus a bouncing arrow at the top right (`drawAutoSavingIcon` at
+`width - 66, 44`; the arrow bounces by `(millis / 50) % 11`, mirrored
+past 5). A cancellable HEAD mixin on Horizon's
+`Game::draw_saving_indicator` probes the stock fade through the public
+`SavingIndicator::draw` — a visible fade shows as the text colour's
+alpha byte, and Legacy4J's `fade > 0.02` gate is alpha 6 — then either
+cancels the stock text and paints the bundled `save_chest`/`save_arrow`
+sprites directly into the batch (verbatim atlas keys, since `paint`
+would prefix `gui/sprites/` and miss the mod's namespaced sprites), or
+lets the stock text run (Autosave Indicator option off, or no fade
+yet). No fork API was needed — the indicator's `draw`, `HudBatch` and
+the atlas are public in the Dec 6 SDK, and no saving-state hook exists
+to prefer. The same pass fixed three widget sprite keys that missed
+their atlas entries (`legacy:widget/...` → `legacy:gui/sprites/widget/...`
+for the loading block and the How To Play scroll arrows, which had
+silently fallen back to fills/quads). 70/70 stock and fork-feature
+tests pass; live check pending.
+
 ## Legacy crosshair (Dec 2026)
 
 Legacy4J draws the crosshair with `RenderPipelines.GUI_TEXTURED` by
