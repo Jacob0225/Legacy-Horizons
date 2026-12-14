@@ -182,6 +182,26 @@ pub fn set_inverted_crosshair(on: bool) {
     INVERTED.store(on, Ordering::Relaxed);
 }
 
+/// Legacy4J's auto-save icon gate (`renderGameOverlay`): the lerped fade
+/// must clear 0.02. The stock indicator carries the fade as an alpha byte
+/// (`(255 * fade).floor()`), so 0.02 is alpha 6 (5/255 is below, 6/255 is
+/// above).
+pub fn autosave_visible(alpha: u32) -> bool {
+    alpha > 5
+}
+
+/// `drawAutoSavingIcon` places at `millis`: the chest at `(width - 66, 44)`
+/// (24x24) and the bouncing arrow (13x16) above it. The bounce follows
+/// `(millis / 50) % 11`, mirrored past 5, so it runs 0..5..10..0.. over
+/// 550 ms.
+pub fn autosave_places(width: i32, millis: u64) -> ([i32; 2], [i32; 2]) {
+    let chest = [width - 66, 44];
+    let anim = (millis / 50) % 11;
+    let lift = if anim > 5 { 10 - anim } else { anim } as i32;
+    let arrow = [chest[0] + 5, chest[1] - 8 - lift];
+    (chest, arrow)
+}
+
 /// The row's label value, for the User Interface page.
 pub fn label(row: usize) -> Option<String> {
     match row {
@@ -331,6 +351,35 @@ mod tests {
         assert!(inverted_crosshair());
         set_inverted_crosshair(false);
         assert!(!inverted_crosshair());
+    }
+
+    #[test]
+    fn autosave_shows_only_past_the_legacy4j_fade_gate() {
+        // `renderGameOverlay` needs the lerped fade to clear 0.02; as an
+        // alpha byte that is 6 (5/255 is below, 6/255 is above).
+        assert!(!autosave_visible(0));
+        assert!(!autosave_visible(5));
+        assert!(autosave_visible(6));
+        assert!(autosave_visible(255));
+    }
+
+    #[test]
+    fn autosave_icon_sits_top_right_with_a_bouncing_arrow() {
+        // `drawAutoSavingIcon(graphics, width - 66, 44)`: the chest is 24x24
+        // there, the arrow 13x16 at `x + 5.5`, bouncing by `(millis / 50) % 11`
+        // mirrored past 5 (rounded to the int grid here).
+        let (chest, arrow) = autosave_places(640, 0);
+        assert_eq!(chest, [574, 44]);
+        assert_eq!(arrow, [579, 36]);
+        // The bounce runs 0..5..10..0 over 550 ms.
+        let lifts: Vec<i32> = (0..11)
+            .map(|step| autosave_places(640, step * 50).1[1])
+            .collect();
+        assert_eq!(lifts, [36, 35, 34, 33, 32, 31, 32, 33, 34, 35, 36]);
+        assert_eq!(autosave_places(640, 550), autosave_places(640, 0));
+        // Sub-step millis keep the step.
+        assert_eq!(autosave_places(640, 49), autosave_places(640, 0));
+        assert_eq!(autosave_places(640, 50), autosave_places(640, 50));
     }
 
     #[test]

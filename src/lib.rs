@@ -42,9 +42,11 @@ static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
 pub use client_options::take as take_client_option_change;
 
 pub use hud::{
-    alpha as legacy_hud_alpha, begin as legacy_hud_begin, effect_point as legacy_hud_effect_point,
-    end as legacy_hud_end, fade as legacy_hud_fade, inverted_crosshair as legacy_hud_inverted_crosshair,
-    lift as legacy_hud_lift, point as legacy_hud_point,
+    alpha as legacy_hud_alpha, autosave_places as legacy_hud_autosave_places,
+    autosave_visible as legacy_hud_autosave_visible, begin as legacy_hud_begin,
+    effect_point as legacy_hud_effect_point, end as legacy_hud_end, fade as legacy_hud_fade,
+    inverted_crosshair as legacy_hud_inverted_crosshair, lift as legacy_hud_lift,
+    point as legacy_hud_point,
 };
 
 /// Consumed by the native event-loop mixin; follows Horizon's normal shutdown path.
@@ -67,6 +69,11 @@ fn now_millis() -> usize {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |duration| duration.as_millis() as usize)
+}
+
+/// Epoch milliseconds for the mixins (the auto-save arrow's bounce clock).
+pub fn legacy_now_millis() -> u64 {
+    now_millis() as u64
 }
 
 const TITLE_SCREEN: &str = "title";
@@ -628,7 +635,7 @@ fn draw_generic_loading(draw: &mut dyn DrawContext, x: f32, y: f32, millis: f32)
         ];
         let alpha_byte = (alpha * 255.0).round() as u32;
         if !draw.sprite(
-            "legacy:widget/loading_block",
+            "legacy:gui/sprites/widget/loading_block",
             [0.0, 0.0, 21.0, 21.0],
             rect,
             Some((alpha_byte << 24) | 0x00FF_FFFF),
@@ -2091,7 +2098,7 @@ fn draw_how_to_play_article(
     let arrow_y = rect[1] + rect[3] + 3.0;
     if scroll > 0
         && !event.draw.sprite(
-            "legacy:widget/scroll_up",
+            "legacy:gui/sprites/widget/scroll_up",
             [0.0, 0.0, 13.0, 7.0],
             [rect[0] + rect[2] - 29.0, arrow_y, 13.0, 7.0],
             None,
@@ -2109,7 +2116,7 @@ fn draw_how_to_play_article(
     }
     if scroll + max_lines < lines.len()
         && !event.draw.sprite(
-            "legacy:widget/scroll_down",
+            "legacy:gui/sprites/widget/scroll_down",
             [0.0, 0.0, 13.0, 7.0],
             [rect[0] + rect[2] - 13.0, arrow_y, 13.0, 7.0],
             None,

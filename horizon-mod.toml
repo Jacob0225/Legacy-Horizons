@@ -226,3 +226,11 @@ require = 16
 ordinal = 0
 helper = "src/mixins/hud_crosshair.rs"
 bindings = [{ name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
+
+[[native.mixin]]
+id = "legacy_hud_autosave"
+target = "horizon_client::game::titles::Game<'_>::draw_saving_indicator"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/hud_autosave.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
