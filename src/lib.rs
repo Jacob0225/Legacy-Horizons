@@ -8,16 +8,17 @@ use mod_api::client::hud_layout::PoseOp;
 use mod_api::{
     ClientHost, ClientTickPreEvent, ControllerButton, DimensionTransition,
     DimensionTransitionReason, DimensionTransitionScreen, DimensionTransitionScreenDrawEvent,
-    DrawContext, Flow, GuiDraw, Hooks, Identifier, InputGlyph, PackType,
-    RegisterDimensionTransitionScreenEvent, RegistrationContext, ScreenKeyPressedPreEvent,
-    ScreenMouseButtonPressedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent,
-    ScreenRenderPreEvent, SoundPlay, Text,
+    DrawContext, EditorOverlayView, Flow, GuiDraw, Hooks, Identifier, InputGlyph, PackType,
+    RegisterDimensionTransitionScreenEvent, RegistrationContext, ScreenCharTypedPreEvent,
+    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseScrolledPreEvent,
+    ScreenRenderPostEvent, ScreenRenderPreEvent, SoundPlay, Text,
 };
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod audio;
+mod book_sign;
 mod client_options;
 mod containers;
 mod controller;
@@ -426,6 +427,20 @@ pub struct LegacyHorizon {
     play_request: AtomicUsize,
     credits_started: AtomicUsize,
     credits_clock: std::sync::Mutex<credits::RollClock>,
+    /// The `book_edit` pages as first seen, so an Escape can ask before
+    /// the engine discards unsaved edits (Legacy4J's `BookEditScreenMixin`
+    /// snapshot). `None` when no tracked edit is open.
+    book_tracker: std::sync::Mutex<Option<book_sign::BookEditTracker>>,
+    /// Whether the exit-book confirmation is showing over the book editor.
+    book_exit_confirm: AtomicBool,
+    /// Queued exit-book discard: input handlers see `&dyn ClientHost` and
+    /// cannot call `close_screen()` (which needs `&mut`), so the OK press
+    /// sets this and `client_tick_pre` performs the close.
+    book_close_request: AtomicBool,
+    /// Last GUI window size seen by a screen draw; editor overlays report
+    /// a `ScreenView.rect` that excludes the full window, and the
+    /// confirmation hitboxes need the real window size.
+    window_size: std::sync::Mutex<[f32; 2]>,
     audio: audio::Options,
     interface: interface::Options,
     mobcaps: mobcaps::Policy,
@@ -437,6 +452,42 @@ impl LegacyHorizon {
         (*self.crafting_panel.lock().unwrap())
             .filter(|panel| panel.container == container)
             .map(|panel| panel.rect)
+    }
+
+    /// Observe the live editor snapshot for the exit-book guard: a
+    /// `BookEdit` starts (or feeds) the tracker; anything else ends the
+    /// session and drops a stale confirmation.
+    fn track_book_edit(&self, overlay: &Option<EditorOverlayView>) {
+        match overlay {
+            Some(EditorOverlayView::BookEdit {
+                page,
+                page_count,
+                text,
+                ..
+            }) => {
+                let mut guard = self.book_tracker.lock().unwrap();
+                guard
+                    .get_or_insert_with(|| book_sign::BookEditTracker::new(*page_count))
+                    .observe(*page, *page_count, text);
+            }
+            _ => {
+                *self.book_tracker.lock().unwrap() = None;
+                self.book_exit_confirm.store(false, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// Whether the open book edit has unsaved changes on the current page.
+    fn book_edit_changed(&self, page: usize, text: &str) -> bool {
+        self.book_tracker
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|tracker| tracker.changed(page, text))
+    }
+
+    fn window_size(&self) -> [f32; 2] {
+        *self.window_size.lock().unwrap()
     }
 }
 
@@ -2485,6 +2536,18 @@ impl Hooks for LegacyHorizon {
     }
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
+        // Keep the exit-book snapshot current and perform a confirmed
+        // discard (`close_screen` needs `&mut dyn ClientHost`, which the
+        // input handlers do not have; the Escape path discards unsaved
+        // book edits exactly as Legacy4J's confirmation does).
+        let overlay = host.editor_overlay();
+        self.track_book_edit(&overlay);
+        if self.book_close_request.swap(false, Ordering::Relaxed)
+            && matches!(overlay, Some(EditorOverlayView::BookEdit { .. }))
+        {
+            self.book_exit_confirm.store(false, Ordering::Relaxed);
+            let _ = host.close_screen();
+        }
         self.pause.tick(host);
         #[cfg(feature = "fork-title-api")]
         {
@@ -2686,9 +2749,13 @@ impl Hooks for LegacyHorizon {
     }
 
     fn screen_render_pre(&self, _: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow {
-        if event.screen.id == TITLE_SCREEN || event.screen.id == pause_menu::SCREEN {
-            // The title's and the pause menu's normal drawing is replaced, then
-            // screen_render_post paints Legacy4J's. Toasts remain above it as intended.
+        if event.screen.id == TITLE_SCREEN
+            || event.screen.id == pause_menu::SCREEN
+            || book_sign::is_editor_id(event.screen.id)
+        {
+            // The title's, the pause menu's and the book/sign editors'
+            // normal drawing is replaced, then screen_render_post paints
+            // Legacy4J's over the same hitboxes. Toasts stay above it.
             Flow::Cancel
         } else {
             Flow::Continue
@@ -2696,9 +2763,17 @@ impl Hooks for LegacyHorizon {
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        *self.window_size.lock().unwrap() = event.draw.size();
         controller::set_title_active(
             event.screen.id == TITLE_SCREEN || event.screen.id == pause_menu::SCREEN,
         );
+        if book_sign::is_editor_id(event.screen.id) {
+            if let Some(overlay) = host.editor_overlay() {
+                let confirming = self.book_exit_confirm.load(Ordering::Relaxed);
+                book_sign::draw_editor(host, event, &overlay, confirming);
+            }
+            return;
+        }
         if event.screen.id == TITLE_SCREEN || event.screen.id == pause_menu::SCREEN {
             while let Some(key) = controller::take_menu_key() {
                 let mut input = ScreenKeyPressedPreEvent {
@@ -2782,6 +2857,24 @@ impl Hooks for LegacyHorizon {
     ) -> Flow {
         if event.screen.id == pause_menu::SCREEN {
             return self.pause.mouse_pressed(host, event);
+        }
+        if book_sign::is_editor_id(event.screen.id)
+            && self.book_exit_confirm.load(Ordering::Relaxed)
+        {
+            // The exit-book confirmation is modal: its buttons take the
+            // click (queued close on OK), every other click is swallowed
+            // so the hidden stock editor underneath cannot act.
+            let size = self.window_size();
+            if event.button == 0 {
+                if contains(confirmation_button_rect(size, 1), event.screen.mouse) {
+                    play_button_sound(host);
+                    self.book_close_request.store(true, Ordering::Relaxed);
+                } else if contains(confirmation_button_rect(size, 0), event.screen.mouse) {
+                    play_button_sound(host);
+                    self.book_exit_confirm.store(false, Ordering::Relaxed);
+                }
+            }
+            return Flow::Cancel;
         }
         if event.button != 0 {
             return Flow::Continue;
@@ -3022,6 +3115,43 @@ impl Hooks for LegacyHorizon {
         if event.screen.id == pause_menu::SCREEN {
             return self.pause.key_pressed(host, event);
         }
+        if book_sign::is_editor_id(event.screen.id) {
+            // While the exit-book confirmation is up it owns the keyboard:
+            // Enter discards (queued close), Escape resumes editing, and
+            // every other key is swallowed so the book underneath stays
+            // untouched. Repeat presses of Escape/Enter are swallowed too:
+            // a held key must not fall through to the stock editor.
+            if self.book_exit_confirm.load(Ordering::Relaxed) {
+                match event.key {
+                    "key.keyboard.enter" | "key.keyboard.keypad.enter" if !event.repeat => {
+                        play_button_sound(host);
+                        self.book_close_request.store(true, Ordering::Relaxed);
+                    }
+                    "key.keyboard.escape" => {
+                        self.book_exit_confirm.store(false, Ordering::Relaxed);
+                    }
+                    _ => {}
+                }
+                return Flow::Cancel;
+            }
+            // Legacy4J's BookEditScreenMixin: Escape from an edited book
+            // asks first, because the stock close discards without saving.
+            if event.screen.id == "book_edit"
+                && event.key == "key.keyboard.escape"
+                && !event.repeat
+                && let Some(EditorOverlayView::BookEdit { page, text, .. }) =
+                    host.editor_overlay()
+                && self.book_edit_changed(page, &text)
+            {
+                self.book_exit_confirm.store(true, Ordering::Relaxed);
+                play_button_sound(host);
+                return Flow::Cancel;
+            }
+            // Every other editor key (typing, page turns, sign lines)
+            // stays with the stock editor: it owns those actions and the
+            // redraw kept its hitboxes.
+            return Flow::Continue;
+        }
         if event.repeat {
             return Flow::Continue;
         }
@@ -3228,6 +3358,23 @@ impl Hooks for LegacyHorizon {
         };
         if let Some(next) = next {
             self.keyboard_focus.store(next, Ordering::Relaxed);
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+
+    fn screen_char_typed_pre(
+        &self,
+        _: &dyn ClientHost,
+        event: &mut ScreenCharTypedPreEvent<'_>,
+    ) -> Flow {
+        // A cancelled key press still delivers its characters, so while
+        // the exit-book confirmation owns the editor, typed characters
+        // must be dropped here or they would reach the book underneath.
+        if book_sign::is_editor_id(event.screen.id)
+            && self.book_exit_confirm.load(Ordering::Relaxed)
+        {
             Flow::Cancel
         } else {
             Flow::Continue
