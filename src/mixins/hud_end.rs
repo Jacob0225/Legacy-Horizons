@@ -6,6 +6,12 @@ fn legacy_hud_end(game: &Game<'_>, batch: &mut HudBatch) {
         v.pos = legacy_horizon::legacy_hud_point(size, v.pos);
         v.color = legacy_horizon::legacy_hud_fade(v.color, alpha);
     }
+    if !legacy_horizon::legacy_hud_inverted_crosshair() {
+        batch.blends.retain(|(range, blend)| {
+            range.end <= vertices as u32
+                || *blend != horizon_client::hud::Blend::Invert
+        });
+    }
     for (_, blend) in batch.blends.iter_mut().skip(blends) {
         if let horizon_client::hud::Blend::Depth(clip) | horizon_client::hud::Blend::DepthGlint(clip) = blend {
             let a = legacy_horizon::legacy_hud_point(size, [clip[0] as f32 / scale, clip[1] as f32 / scale]);

@@ -18,9 +18,10 @@ pub enum Setting {
     AdvancementMessages,
     SmoothControllerMovement,
     FlyingViewRolling,
+    InvertedCrosshair,
 }
 
-const SETTINGS: [(Setting, &str); 7] = [
+const SETTINGS: [(Setting, &str); 8] = [
     (Setting::FlyingViewRolling, "flying_view_rolling"),
     (Setting::Hud, "display_hud"),
     (Setting::Hand, "display_hand"),
@@ -31,12 +32,16 @@ const SETTINGS: [(Setting, &str); 7] = [
         Setting::SmoothControllerMovement,
         "smooth_controller_movement",
     ),
+    (Setting::InvertedCrosshair, "inverted_crosshair"),
 ];
 
 impl Default for Options {
     fn default() -> Self {
         Self {
-            disabled: AtomicUsize::new(1 << Setting::AdvancementMessages as usize),
+            disabled: AtomicUsize::new(
+                (1 << Setting::AdvancementMessages as usize)
+                    | (1 << Setting::InvertedCrosshair as usize),
+            ),
             loaded: AtomicBool::new(false),
             dirty: AtomicBool::new(false),
         }
@@ -53,6 +58,7 @@ impl Options {
             .fetch_xor(1 << setting as usize, Ordering::Relaxed);
         self.dirty.store(true, Ordering::Relaxed);
         crate::controller::set_smooth(self.enabled(Setting::SmoothControllerMovement));
+        crate::hud::set_inverted_crosshair(self.enabled(Setting::InvertedCrosshair));
     }
 
     pub fn display_hand(&self) -> bool {
@@ -77,7 +83,12 @@ impl Options {
                 if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
                     let mut disabled = 0;
                     for (setting, key) in SETTINGS {
-                        let default = !matches!(setting, Setting::AdvancementMessages);
+                        // Legacy4J defaults: announcements off, and the
+                        // crosshair plain-alpha (inverted crosshair off).
+                        let default = !matches!(
+                            setting,
+                            Setting::AdvancementMessages | Setting::InvertedCrosshair
+                        );
                         if !value[key].as_bool().unwrap_or(default) {
                             disabled |= 1 << setting as usize;
                         }
@@ -97,6 +108,7 @@ impl Options {
             }
         }
         crate::controller::set_smooth(self.enabled(Setting::SmoothControllerMovement));
+        crate::hud::set_inverted_crosshair(self.enabled(Setting::InvertedCrosshair));
     }
 }
 
@@ -134,6 +146,19 @@ mod tests {
         assert!(!options.suppress_message(false, &death));
         assert!(!options.suppress_message(true, &Text::literal("death.attack.fall")));
         assert!(!options.suppress_message(true, &Text::translate("commands.time.set", vec![])));
+    }
+
+    #[test]
+    fn inverted_crosshair_defaults_off_and_toggles() {
+        // Legacy4J: `createBoolean("invertedCrosshair", false)`.
+        let options = Options::default();
+        assert!(!options.enabled(Setting::InvertedCrosshair));
+        options.toggle(Setting::InvertedCrosshair);
+        assert!(options.enabled(Setting::InvertedCrosshair));
+        assert!(crate::hud::inverted_crosshair());
+        options.toggle(Setting::InvertedCrosshair);
+        assert!(!options.enabled(Setting::InvertedCrosshair));
+        assert!(!crate::hud::inverted_crosshair());
     }
 
     #[test]

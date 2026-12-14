@@ -168,6 +168,20 @@ pub fn fade(rgba: u32, alpha: f32) -> u32 {
     (rgba & 0x00FF_FFFF) | (a << 24)
 }
 
+/// `LegacyOptions.invertedCrosshair`: the crosshair blends through
+/// Horizon's inverting crosshair pipeline instead of normal alpha.
+pub fn inverted_crosshair() -> bool {
+    INVERTED.load(Ordering::Relaxed)
+}
+
+static INVERTED: AtomicBool = AtomicBool::new(false);
+
+/// Sets the crosshair blend the mixins read. Called when the interface
+/// options load or toggle.
+pub fn set_inverted_crosshair(on: bool) {
+    INVERTED.store(on, Ordering::Relaxed);
+}
+
 /// The row's label value, for the User Interface page.
 pub fn label(row: usize) -> Option<String> {
     match row {
@@ -307,6 +321,16 @@ mod tests {
         assert_eq!(fade(0xFF11_2233, 0.8), 0xCC11_2233);
         assert_eq!(fade(0x8011_2233, 1.0), 0x8011_2233);
         assert_eq!(fade(0xFF11_2233, 0.0), 0x0011_2233);
+    }
+
+    #[test]
+    fn inverted_crosshair_roundtrips_and_defaults_off() {
+        set_inverted_crosshair(false);
+        assert!(!inverted_crosshair());
+        set_inverted_crosshair(true);
+        assert!(inverted_crosshair());
+        set_inverted_crosshair(false);
+        assert!(!inverted_crosshair());
     }
 
     #[test]

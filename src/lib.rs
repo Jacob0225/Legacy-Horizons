@@ -43,8 +43,8 @@ pub use client_options::take as take_client_option_change;
 
 pub use hud::{
     alpha as legacy_hud_alpha, begin as legacy_hud_begin, effect_point as legacy_hud_effect_point,
-    end as legacy_hud_end, fade as legacy_hud_fade, lift as legacy_hud_lift,
-    point as legacy_hud_point,
+    end as legacy_hud_end, fade as legacy_hud_fade, inverted_crosshair as legacy_hud_inverted_crosshair,
+    lift as legacy_hud_lift, point as legacy_hud_point,
 };
 
 /// Consumed by the native event-loop mixin; follows Horizon's normal shutdown path.
@@ -192,7 +192,7 @@ const CONTROLLER_OPTIONS: [&str; 9] = [
     "Reset Controller Binds",
     "Smooth Movement: ON",
 ];
-const ADVANCED_GAME_OPTIONS: [&str; 10] = [
+const ADVANCED_GAME_OPTIONS: [&str; 11] = [
     "Auto Jump: ON",
     "View Bobbing: ON",
     "Flying View Rolling: ON",
@@ -203,6 +203,7 @@ const ADVANCED_GAME_OPTIONS: [&str; 10] = [
     "Look Sensitivity: 100%",
     "Difficulty: Normal",
     "Announce Advancements: OFF",
+    "Inverted Crosshair: OFF",
 ];
 const GAME_OPTIONS: [&str; 8] = [
     "Auto-Jump",
@@ -937,6 +938,7 @@ fn interface_setting(page: usize, index: usize) -> Option<interface::Setting> {
         (PAGE_ADVANCED_GAME_OPTIONS, 9) => Some(AdvancementMessages),
         (PAGE_CONTROLLER, 8) => Some(SmoothControllerMovement),
         (PAGE_GAME_OPTIONS, 2) => Some(FlyingViewRolling),
+        (PAGE_ADVANCED_GAME_OPTIONS, 10) => Some(InvertedCrosshair),
         _ => None,
     }
 }

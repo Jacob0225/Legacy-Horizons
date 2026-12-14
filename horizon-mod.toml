@@ -205,3 +205,24 @@ require = 1
 ordinal = 0
 helper = "src/mixins/hud_end.rs"
 bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
+
+[[native.mixin]]
+id = "legacy_hud_crosshair_begin"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
+kind = "BEFORE_CALL"
+selector = "self.gui_layer"
+require = 16
+ordinal = 0
+helper = "src/mixins/hud_begin.rs"
+bindings = [{ name = "batch", ty = "&HudBatch", value = "&*batch" }]
+
+[[native.mixin]]
+id = "legacy_hud_crosshair_end"
+target = "horizon_client::game::Game<'_>::hud_layers_into"
+kind = "AFTER_CALL"
+result = "Option<()>"
+selector = "self.gui_layer"
+require = 16
+ordinal = 0
+helper = "src/mixins/hud_crosshair.rs"
+bindings = [{ name = "batch", ty = "&mut HudBatch", value = "&mut *batch" }]
