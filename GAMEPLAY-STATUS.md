@@ -1,5 +1,22 @@
 # Gameplay port status — 2026-12-13
 
+## Legacy crosshair (Dec 2026)
+
+Legacy4J draws the crosshair with `RenderPipelines.GUI_TEXTURED` by
+default and only through the inverting pipeline when `invertedCrosshair`
+is on; Horizon always uses its inverting crosshair blend. A new
+ordinal-0 mixin pair around the crosshair `gui_layer` call strips the
+layer's `Blend::Invert` runs when the new Advanced Game Options
+"Inverted Crosshair" row (persisted in `interface.json`, default off)
+is off, restoring the Legacy plain-alpha look; the moved-layer end
+mixin applies the same strip defensively. No fork API was needed —
+`HudBatch` blends are public. The legacy-combat attack-indicator-off
+behaviour (`legacyCombat` ⇒ indicator OFF in Legacy4J's
+`extractCrosshair`/`extractItemHotbar`) is already stock via Horizon's
+PvP extras gate, so no code was added for it. FHD-mode crosshair
+rescaling is not ported (this mod does not implement SD/FHD UI modes).
+68/68 stock and fork-feature tests pass; live check pending.
+
 ## Stock title/save surfaces ungated (Dec 2026)
 
 The Dec 6 SDK now ships `request_title`, `title_splash`,

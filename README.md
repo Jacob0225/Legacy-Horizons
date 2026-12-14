@@ -271,7 +271,7 @@ the owner's table-only crafting scope while working through this list.
 - [~] Legacy hunger display — Stock food row at Legacy4J's scale and position.
 - [~] Legacy armor display — Stock armor row at Legacy4J's scale and position.
 - [~] Legacy experience bar — Stock bar and level at Legacy4J's scale and position.
-- [ ] Legacy crosshair
+- [~] Legacy crosshair — plain-alpha default with the Inverted Crosshair option (Advanced Game Options), via an ordinal-0 mixin pair stripping the inverting blend run; the legacy-combat attack-indicator-off behaviour is Horizon's PvP gate. FHD crosshair scaling not ported (no SD/FHD UI modes). Live check pending.
 - [ ] Legacy item tooltips
 - [~] Item name display — Lifted above the larger rows at its stock size; Legacy4J's tooltip lines not ported.
 - [!] Paper doll player preview — GUI player rendering: API 05.
